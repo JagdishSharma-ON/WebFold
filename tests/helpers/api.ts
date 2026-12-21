@@ -32,6 +32,8 @@ export type CallResult<T = any> = {
     error?: { code: string; message: string; fields?: Record<string, string> };
   };
   token?: string;
+  /** Raw Set-Cookie header, for asserting cookie attributes. */
+  setCookie?: string | null;
 };
 
 export async function call<T = any>(
@@ -45,6 +47,8 @@ export async function call<T = any>(
     rawBody?: string;
     headers?: Record<string, string>;
     omitOrigin?: boolean;
+    /** Send the token as `Authorization: Bearer` instead of a cookie. */
+    auth?: "cookie" | "bearer";
   } = {},
 ): Promise<CallResult<T>> {
   const headers = new Headers({
@@ -52,7 +56,10 @@ export async function call<T = any>(
     ...(options.omitOrigin ? {} : { origin: ORIGIN }),
     ...(options.headers ?? {}),
   });
-  if (options.token) headers.set("cookie", `wf_session=${options.token}`);
+  if (options.token) {
+    if (options.auth === "bearer") headers.set("authorization", `Bearer ${options.token}`);
+    else headers.set("cookie", `wf_session=${options.token}`);
+  }
 
   const request = new Request(`${ORIGIN}/api${options.search ?? ""}`, {
     method: options.method ?? "GET",
@@ -72,7 +79,7 @@ export async function call<T = any>(
   const setCookie = response.headers.get("set-cookie");
   const token = setCookie?.match(/wf_session=([^;]+)/)?.[1];
 
-  return { status: response.status, body, token };
+  return { status: response.status, body, token, setCookie };
 }
 
 export async function signUpUser(username: string, pin: string) {

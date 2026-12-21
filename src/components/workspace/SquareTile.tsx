@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { readableTextColor, shade } from "@/lib/color";
+import { readableTextColor } from "@/lib/color";
 import { faviconUrl, prettyHost, resourceGlyph, resourceKind } from "@/lib/resource-icon";
 import type { LinkItem, Preferences } from "@/lib/models";
 
@@ -93,12 +93,13 @@ export function SquareTile({
       }}
       onDragEnd={onDragEnd}
       style={{
-        background: `linear-gradient(155deg, ${shade(tile.color, 0.22)} 0%, ${tile.color} 46%, ${shade(tile.color, -0.44)} 100%)`,
+        // Flat fill: the colour the user picked, nothing layered on top.
+        background: tile.color,
         color: textColor,
-        animationDelay: exiting ? undefined : `${Math.min(index * 28, 240)}ms`,
+        animationDelay: exiting ? undefined : `${Math.min(index * 26, 220)}ms`,
       }}
       className={[
-        "wf-tile wf-surface wf-interactive group",
+        "wf-tile wf-surface wf-interactive group border",
         exiting ? "wf-exit" : "wf-enter",
         isList ? "wf-tile--list" : "",
         isCompact ? "wf-tile--compact" : "",
@@ -183,18 +184,18 @@ export function CreateTile({
       type="button"
       onClick={onClick}
       className={[
-        "wf-surface wf-interactive wf-enter group flex aspect-square flex-col items-center justify-center gap-1.5 border-dashed p-3 text-center",
+        "wf-interactive wf-enter group flex aspect-square flex-col items-center justify-center gap-2 rounded-[var(--wf-radius)] border border-dashed p-3 text-center",
         isList ? "!aspect-auto flex-row gap-3 px-4 py-3 text-left" : "",
         variant === "primary"
-          ? "border-white/25 bg-white/[0.045] hover:border-white/45 hover:bg-white/10"
-          : "border-white/15 bg-transparent hover:border-white/30 hover:bg-white/5",
+          ? "border-white/20 bg-transparent hover:border-white/45 hover:bg-white/[0.03]"
+          : "border-white/12 bg-transparent hover:border-white/30 hover:bg-white/[0.03]",
       ].join(" ")}
       style={{ animationDelay: "60ms" }}
     >
       <span
         className={[
-          "grid place-items-center rounded-full border border-white/25 bg-white/10 transition group-hover:scale-110",
-          isList ? "h-9 w-9" : "h-12 w-12",
+          "grid place-items-center rounded-full border border-white/20 transition group-hover:border-white/40",
+          isList ? "h-8 w-8" : "h-11 w-11",
         ].join(" ")}
         aria-hidden="true"
       >
@@ -202,8 +203,8 @@ export function CreateTile({
           <path d="M12 5v14M5 12h14" strokeLinecap="round" />
         </svg>
       </span>
-      <span className="text-sm font-semibold leading-tight">{label}</span>
-      {hint ? <span className="text-[11px] leading-tight text-white/45">{hint}</span> : null}
+      <span className="text-[13px] font-semibold leading-tight">{label}</span>
+      {hint ? <span className="text-[11px] leading-tight text-white/35">{hint}</span> : null}
     </button>
   );
 }

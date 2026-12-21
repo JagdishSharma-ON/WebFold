@@ -1,3 +1,4 @@
+import { DEFAULT_FOLDER_COLOR } from "../color";
 import { ApiError, notFound } from "../errors";
 import { query, transaction } from "../db";
 import { PG_UNIQUE_VIOLATION, toSqlError } from "../db/types";
@@ -43,7 +44,7 @@ export async function createFolder(
          (select coalesce(max(sort_order) + 1, 0) from public.folders
            where user_id = $1 and parent_id is not distinct from $2))
        returning id, parent_id, name, color, icon, sort_order, created_at`,
-      [userId, parentId, input.name, input.color ?? "#6366f1", input.icon ?? "📁"],
+      [userId, parentId, input.name, input.color ?? DEFAULT_FOLDER_COLOR, input.icon ?? "📁"],
     );
     return mapFolder(rows[0]!);
   } catch (error) {

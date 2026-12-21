@@ -16,7 +16,7 @@ export const POST = route(async (request: Request) => {
   });
 
   const { mode } = await getDb();
-  const response = ok({ user, storage: mode }, 201) as NextResponse;
-  setSessionCookie(response, token);
+  const response = ok({ user, token, storage: mode }, 201) as NextResponse;
+  setSessionCookie(response, token, request);
   return response;
 });

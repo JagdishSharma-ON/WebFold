@@ -17,13 +17,17 @@ export class ApiClientError extends Error {
 }
 
 /** Small typed fetch wrapper: unwraps `{ data }`, throws a rich ApiClientError. */
+import { readStoredToken } from "./client-session";
+
 export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const token = typeof window === "undefined" ? null : readStoredToken();
   let response: Response;
   try {
     response = await fetch(path, {
       ...init,
       headers: {
         "content-type": "application/json",
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
         ...(init.headers ?? {}),
       },
       credentials: "same-origin",

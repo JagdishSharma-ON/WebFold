@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DEFAULT_FOLDER_COLOR, DEFAULT_LINK_COLOR } from "./color";
 import { ApiError } from "./errors";
 
 /* -------------------------------------------------------------------------- */
@@ -92,7 +93,7 @@ export const logInSchema = z.object({
 export const createFolderSchema = z.object({
   name: plainText("Name", 60),
   parentId: z.uuid({ error: "Unknown parent folder." }).nullish(),
-  color: colorSchema.default("#6366f1"),
+  color: colorSchema.default(DEFAULT_FOLDER_COLOR),
   icon: iconSchema.default("📁"),
 });
 
@@ -109,7 +110,7 @@ export const createLinkSchema = z.object({
   folderId: z.uuid({ error: "Choose a folder for this link." }),
   name: plainText("Name", 80),
   url: urlSchema,
-  color: colorSchema.default("#10b981"),
+  color: colorSchema.default(DEFAULT_LINK_COLOR),
   icon: iconSchema.nullish(),
   iconType: z.enum(["auto", "emoji", "text", "favicon"]).default("auto"),
 });

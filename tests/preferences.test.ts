@@ -21,10 +21,10 @@ describe("preferences", () => {
 
     expect(result.status).toBe(200);
     expect(result.body.data.preferences).toMatchObject({
-      backgroundColor: "#0b1020",
+      backgroundColor: "#0a0a0a",
       backgroundBlur: 0,
       borderStyle: "matte",
-      cornerRadius: 20,
+      cornerRadius: 12,
       folderLayout: "grid",
       linkLayout: "grid",
       animationStyle: "smooth",

@@ -1,7 +1,8 @@
 # WebFold database schema
 
 Postgres 17 (Supabase). Source of truth: [`src/lib/db/schema.ts`](../src/lib/db/schema.ts).
-Mirrored to [`supabase/migrations/0001_init.sql`](../supabase/migrations/0001_init.sql) with
+Mirrored to [`supabase/migrations/0001_init.sql`](../supabase/migrations/0001_init.sql) and
+[`supabase/migrations/0002_neutral_palette.sql`](../supabase/migrations/0002_neutral_palette.sql) with
 `npm run db:sql`; a test fails if the two drift.
 
 ---
@@ -254,5 +255,7 @@ npm test              # schema sync test must pass
 npm run db:migrate    # apply to DATABASE_URL (or paste the SQL in the Supabase editor)
 ```
 
-`public.app_migrations (id, name, applied_at)` records what has run. The server applies pending
+`public.app_migrations (id, name, applied_at)` records what has run. `0002_neutral_palette` only
+rewrites rows that still hold the pre-redesign defaults (`#0b1020` background, `#8b5cf6` accent, 18 %
+border opacity, 20 px radius, `#6366f1` folders, `#10b981` links); anything a user chose is untouched. The server applies pending
 migrations at boot under an advisory lock, so concurrent instances cannot race.

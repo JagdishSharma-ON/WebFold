@@ -9,12 +9,10 @@ export default function GlobalError({ error, reset }: { error: Error; reset: () 
 
   return (
     <div className="relative flex min-h-dvh items-center justify-center p-6">
-      <div className="wf-backdrop" aria-hidden="true">
-        <div className="wf-backdrop__glow" />
-      </div>
+      <div className="wf-backdrop" aria-hidden="true" />
       <div className="wf-glass relative z-10 w-full max-w-md p-6 text-center">
-        <div className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-2xl border border-white/15 bg-white/5 text-2xl">
-          🫠
+        <div className="mx-auto mb-4 grid h-11 w-11 place-items-center rounded-full border border-white/15 text-lg">
+          !
         </div>
         <h1 className="text-lg font-semibold tracking-tight">Something went sideways</h1>
         <p className="mt-2 text-sm leading-relaxed text-white/55">
@@ -24,13 +22,13 @@ export default function GlobalError({ error, reset }: { error: Error; reset: () 
           <button
             type="button"
             onClick={reset}
-            className="rounded-xl bg-gradient-to-r from-violet-500 to-sky-500 px-4 py-2 text-sm font-semibold text-white"
+            className="wf-btn wf-btn--primary"
           >
             Try again
           </button>
           <a
             href="/"
-            className="rounded-xl border border-white/15 px-4 py-2 text-sm text-white/80 hover:bg-white/10"
+            className="wf-btn wf-btn--secondary"
           >
             Back to sign in
           </a>

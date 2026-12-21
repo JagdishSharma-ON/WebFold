@@ -13,9 +13,23 @@ beforeAll(async () => {
 
 describe("schema source of truth", () => {
   it("keeps supabase/migrations in sync with src/lib/db/schema.ts", () => {
-    const file = readFileSync(join(process.cwd(), "supabase/migrations/0001_init.sql"), "utf8");
-    const body = file.split("\n").slice(3).join("\n").trim(); // drop the generated header
-    expect(body).toBe(MIGRATIONS[0]!.sql.trim());
+    for (const migration of MIGRATIONS) {
+      const file = readFileSync(join(process.cwd(), `supabase/migrations/${migration.id}.sql`), "utf8");
+      const body = file.split("\n").slice(3).join("\n").trim(); // drop the generated header
+      expect(body, `${migration.id}.sql is stale — run npm run db:sql`).toBe(migration.sql.trim());
+    }
+  });
+
+  it("starts new accounts on the neutral palette", async () => {
+    const [user] = await db.query<{ id: string }>(
+      "insert into public.users (username) values ('palette') returning id",
+    );
+    const [row] = await db.query<{ background_color: string; accent_color: string; corner_radius: number }>(
+      `insert into public.preferences (user_id) values ($1)
+       returning background_color, accent_color, corner_radius`,
+      [user!.id],
+    );
+    expect(row).toMatchObject({ background_color: "#0a0a0a", accent_color: "#fafafa", corner_radius: 12 });
   });
 
   it("documents the expected tables", async () => {

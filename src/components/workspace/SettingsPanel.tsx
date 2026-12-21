@@ -11,9 +11,9 @@ type SaveState = "idle" | "saving" | "saved" | "error";
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
-    <section className="space-y-3">
+    <section className="space-y-3 border-b border-white/[0.06] pb-6 last:border-0 last:pb-0">
       <div>
-        <h3 className="text-sm font-semibold tracking-tight">{title}</h3>
+        <h3 className="text-[13px] font-semibold tracking-tight">{title}</h3>
         {hint ? <p className="mt-0.5 text-xs text-white/40">{hint}</p> : null}
       </div>
       {children}
@@ -127,7 +127,7 @@ function Slider({
         step={step}
         value={value}
         onChange={(event) => onChange(Number(event.target.value))}
-        className="w-full cursor-pointer accent-violet-400"
+        className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-white/15 accent-white"
       />
     </label>
   );
@@ -191,10 +191,10 @@ export function SettingsPanel({
       title="Settings"
       description="Everything here is saved to your account automatically."
     >
-      <div className="max-h-[70vh] space-y-6 overflow-y-auto pr-1">
-        <div className="flex items-center justify-between rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs">
+      <div className="max-h-[70vh] space-y-7 overflow-y-auto pr-1">
+        <div className="flex items-center justify-between rounded-[8px] border border-white/10 bg-white/[0.03] px-3 py-2 text-[12px]">
           <span className="text-white/50">Theme &amp; profile</span>
-          <span className={saveState === "error" ? "text-rose-300" : "text-white/45"}>
+          <span className={saveState === "error" ? "text-red-300" : "text-white/40"}>
             {saveState === "saving"
               ? "Saving…"
               : saveState === "saved"
@@ -210,7 +210,7 @@ export function SettingsPanel({
             {user.avatarUrl ? (
               <img src={user.avatarUrl} alt="Your avatar" className="h-14 w-14 rounded-full object-cover" />
             ) : (
-              <span className="grid h-14 w-14 place-items-center rounded-full bg-gradient-to-br from-violet-500 to-sky-500 text-lg font-bold">
+              <span className="grid h-14 w-14 place-items-center rounded-full border border-white/15 bg-[#27272a] text-lg font-semibold">
                 {user.username.slice(0, 1).toUpperCase()}
               </span>
             )}
@@ -225,7 +225,7 @@ export function SettingsPanel({
               <button
                 type="button"
                 onClick={() => avatarInput.current?.click()}
-                className="rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-xs text-white/80 hover:bg-white/10"
+                className="wf-btn wf-btn--secondary !py-1.5 !text-[12px]"
               >
                 {uploading === "avatar" ? "Uploading…" : "Upload image"}
               </button>
@@ -233,7 +233,7 @@ export function SettingsPanel({
                 <button
                   type="button"
                   onClick={() => onAvatar(null)}
-                  className="rounded-lg border border-white/15 px-3 py-1.5 text-xs text-white/60 hover:bg-white/10"
+                  className="wf-btn wf-btn--secondary !py-1.5 !text-[12px] !text-white/60"
                 >
                   Remove
                 </button>
@@ -261,7 +261,7 @@ export function SettingsPanel({
             <button
               type="button"
               onClick={() => backgroundInput.current?.click()}
-              className="rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-xs text-white/80 hover:bg-white/10"
+              className="wf-btn wf-btn--secondary !py-1.5 !text-[12px]"
             >
               {uploading === "background" ? "Uploading…" : "Upload background image"}
             </button>
@@ -269,7 +269,7 @@ export function SettingsPanel({
               <button
                 type="button"
                 onClick={() => onPreferences({ backgroundImage: null })}
-                className="rounded-lg border border-white/15 px-3 py-1.5 text-xs text-white/60 hover:bg-white/10"
+                className="wf-btn wf-btn--secondary !py-1.5 !text-[12px] !text-white/60"
               >
                 Remove image
               </button>
@@ -373,15 +373,22 @@ export function SettingsPanel({
                   aria-pressed={active}
                   className={`rounded-xl border p-3 text-left transition ${
                     active
-                      ? "border-violet-300/70 bg-violet-400/15"
+                      ? "border-white/60 bg-white/[0.07]"
                       : "border-white/15 bg-white/5 hover:bg-white/10"
                   }`}
                 >
                   <span className="flex items-center gap-1.5 text-sm font-semibold">
-                    <span aria-hidden="true">{style === "bubbly" ? "🫧" : style === "instant" ? "⚡" : "🌊"}</span>
+                    <span
+                      aria-hidden="true"
+                      className="grid h-4 w-4 place-items-center rounded-full border border-white/25 text-[9px] text-white/50"
+                    >
+                      {style === "bubbly" ? "~" : style === "instant" ? "!" : "→"}
+                    </span>
                     {ANIMATION_LABELS[style].title}
                     {style === "smooth" ? (
-                      <span className="rounded-full bg-white/15 px-1.5 py-0.5 text-[10px] font-medium">Default</span>
+                      <span className="rounded-full border border-white/15 px-1.5 py-0.5 text-[10px] font-medium text-white/45">
+                        Default
+                      </span>
                     ) : null}
                   </span>
                   <span className="mt-1 block text-[11px] leading-snug text-white/50">
@@ -394,7 +401,7 @@ export function SettingsPanel({
         </Section>
 
         {uploadError ? (
-          <p role="alert" className="rounded-lg border border-rose-400/35 bg-rose-500/10 px-3 py-2 text-xs text-rose-100">
+          <p role="alert" className="rounded-[8px] border border-red-500/40 bg-red-500/10 px-3 py-2 text-[12px] text-red-200">
             {uploadError}
           </p>
         ) : null}

@@ -1,15 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 import { ApiClientError, apiFetch } from "@/lib/api-client";
+import { storeToken, workspaceUrlWithToken } from "@/lib/client-session";
 import { logInSchema, signUpSchema } from "@/lib/validation";
 
 type Mode = "signup" | "login";
 
 export function AuthForm({ mode }: { mode: Mode }) {
-  const router = useRouter();
   const usernameId = useId();
   const pinId = useId();
   const confirmId = useId();
@@ -45,12 +44,17 @@ export function AuthForm({ mode }: { mode: Mode }) {
 
     setPending(true);
     try {
-      await apiFetch(isSignUp ? "/api/auth/signup" : "/api/auth/login", {
+      const result = await apiFetch<{ token?: string }>(isSignUp ? "/api/auth/signup" : "/api/auth/login", {
         method: "POST",
         body: JSON.stringify({ username, pin }),
       });
-      router.replace("/app");
-      router.refresh();
+      // Mirror the token: cookies are the primary credential, but an embedded
+      // preview frame may not receive them at all.
+      storeToken(result?.token);
+      // A full document load guarantees the new cookie is sent with the next
+      // request. The token also rides along in the fragment, because a
+      // sandboxed frame can refuse cookies *and* storage entirely.
+      window.location.replace(workspaceUrlWithToken(result?.token));
     } catch (error) {
       if (error instanceof ApiClientError) {
         setFieldErrors(error.fields ?? {});
@@ -67,10 +71,9 @@ export function AuthForm({ mode }: { mode: Mode }) {
       {formError ? (
         <div
           role="alert"
-          className="flex items-start gap-2 rounded-xl border border-rose-400/35 bg-rose-500/12 px-3 py-2.5 text-sm text-rose-100"
+          className="rounded-[8px] border border-red-500/40 bg-red-500/10 px-3 py-2.5 text-[13px] leading-relaxed text-red-200"
         >
-          <span aria-hidden="true">⚠️</span>
-          <span>{formError}</span>
+          {formError}
         </div>
       ) : null}
 
@@ -95,11 +98,11 @@ export function AuthForm({ mode }: { mode: Mode }) {
           required
         />
         {fieldErrors.username ? (
-          <p id={`${usernameId}-error`} className="mt-1.5 text-xs text-rose-300">
+          <p id={`${usernameId}-error`} className="mt-1.5 text-[12px] text-red-300">
             {fieldErrors.username}
           </p>
         ) : (
-          <p className="mt-1.5 text-xs text-white/35">Not case sensitive — “Ana” and “ana” are the same.</p>
+          <p className="mt-1.5 text-xs text-white/30">Not case sensitive — “Ana” and “ana” are the same.</p>
         )}
       </div>
 
@@ -129,18 +132,18 @@ export function AuthForm({ mode }: { mode: Mode }) {
           <button
             type="button"
             onClick={() => setShowPin((value) => !value)}
-            className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg px-2 py-1 text-xs text-white/55 transition hover:bg-white/10 hover:text-white"
+            className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-[6px] px-2 py-1 text-[11px] font-medium uppercase tracking-wide text-white/45 transition hover:bg-white/10 hover:text-white"
             aria-label={showPin ? "Hide PIN" : "Show PIN"}
           >
             {showPin ? "Hide" : "Show"}
           </button>
         </div>
         {fieldErrors.pin ? (
-          <p id={`${pinId}-error`} className="mt-1.5 text-xs text-rose-300">
+          <p id={`${pinId}-error`} className="mt-1.5 text-[12px] text-red-300">
             {fieldErrors.pin}
           </p>
         ) : (
-          <p className="mt-1.5 text-xs text-white/35">Exactly 5 characters — letters, numbers or symbols.</p>
+          <p className="mt-1.5 text-xs text-white/30">Exactly 5 characters — letters, numbers or symbols.</p>
         )}
       </div>
 
@@ -163,26 +166,26 @@ export function AuthForm({ mode }: { mode: Mode }) {
             required
           />
           {fieldErrors.confirmPin ? (
-            <p className="mt-1.5 text-xs text-rose-300">{fieldErrors.confirmPin}</p>
+            <p className="mt-1.5 text-[12px] text-red-300">{fieldErrors.confirmPin}</p>
           ) : null}
         </div>
       ) : null}
 
       {isSignUp ? (
-        <div className="rounded-xl border border-amber-300/30 bg-amber-400/10 px-3 py-2.5 text-xs leading-relaxed text-amber-100">
-          <strong className="font-semibold">Remember this PIN.</strong> It is your only credential — there is no
-          email address to reset it with. Keep it somewhere safe.
+        <div className="rounded-[8px] border border-white/[0.10] bg-white/[0.03] px-3 py-2.5 text-[12px] leading-relaxed text-white/55">
+          <strong className="font-semibold text-white/80">Remember this PIN.</strong> It is your only credential —
+          there is no email address to reset it with.
         </div>
       ) : null}
 
       <button
         type="submit"
         disabled={pending}
-        className="wf-interactive mt-1 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-500 to-sky-500 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-violet-900/30 hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
+        className="wf-interactive mt-2 flex w-full items-center justify-center gap-2 rounded-[8px] border border-white bg-white px-4 py-2.5 text-[13.5px] font-semibold text-[#0a0a0a] hover:bg-white/90 disabled:cursor-not-allowed disabled:opacity-50"
       >
         {pending ? (
           <>
-            <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+            <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-black/20 border-t-black" />
             {isSignUp ? "Creating your WebFold…" : "Unlocking…"}
           </>
         ) : isSignUp ? (
@@ -192,18 +195,18 @@ export function AuthForm({ mode }: { mode: Mode }) {
         )}
       </button>
 
-      <p className="text-center text-sm text-white/55">
+      <p className="text-center text-[13px] text-white/45">
         {isSignUp ? (
           <>
             Already have a PIN?{" "}
-            <Link href="/login" className="font-semibold text-violet-300 underline-offset-4 hover:underline">
+            <Link href="/login" className="font-medium text-white underline decoration-white/30 underline-offset-4 hover:decoration-white">
               Log in
             </Link>
           </>
         ) : (
           <>
             First time here?{" "}
-            <Link href="/" className="font-semibold text-violet-300 underline-offset-4 hover:underline">
+            <Link href="/" className="font-medium text-white underline decoration-white/30 underline-offset-4 hover:decoration-white">
               Create an account
             </Link>
           </>

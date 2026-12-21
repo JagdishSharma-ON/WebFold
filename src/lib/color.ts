@@ -29,34 +29,43 @@ export function readableTextColor(hex: string): string {
   const { r, g, b } = hexToRgb(hex);
   // Relative luminance (sRGB approximation) decides black or white text.
   const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-  return luminance > 0.62 ? "#0b1020" : "#ffffff";
+  return luminance > 0.6 ? "#0a0a0a" : "#fafafa";
 }
 
+/**
+ * Squares default to neutral greys. A small set of deep, desaturated tones is
+ * offered for people who want colour — muted enough to stay professional.
+ */
 export const TILE_COLORS = [
-  "#6366f1",
-  "#8b5cf6",
-  "#ec4899",
-  "#ef4444",
-  "#f97316",
-  "#f59e0b",
-  "#84cc16",
-  "#10b981",
-  "#06b6d4",
-  "#0ea5e9",
-  "#64748b",
-  "#a855f7",
+  "#18181b",
+  "#27272a",
+  "#3f3f46",
+  "#52525b",
+  "#71717a",
+  "#a1a1aa",
+  "#7f1d1d",
+  "#14532d",
+  "#1e3a8a",
+  "#4c1d95",
+  "#78350f",
+  "#0f766e",
 ];
 
 export const BACKGROUND_COLORS = [
-  "#0b1020",
-  "#111827",
-  "#1e1b4b",
-  "#0f172a",
-  "#052e2b",
-  "#1c1917",
-  "#2a0f1f",
-  "#f8fafc",
+  "#000000",
+  "#0a0a0a",
+  "#111111",
+  "#171717",
+  "#1c1c1c",
+  "#242424",
+  "#2e2e2e",
+  "#3a3a3a",
 ];
+
+export const DEFAULT_FOLDER_COLOR = "#27272a";
+export const DEFAULT_LINK_COLOR = "#3f3f46";
+export const DEFAULT_ACCENT_COLOR = "#fafafa";
+export const DEFAULT_BACKGROUND_COLOR = "#0a0a0a";
 
 export const EMOJI_CHOICES = {
   folders: ["📁", "🎓", "📚", "🧪", "💼", "🎨", "🎵", "🏠", "🧠", "🌍", "⚙️", "🕹️", "💡", "🧾", "🗂️"],
