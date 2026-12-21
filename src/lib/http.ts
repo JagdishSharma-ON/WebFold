@@ -13,7 +13,7 @@ export function ok<T>(data: T, status = 200): NextResponse<ApiSuccess<T>> {
   return NextResponse.json({ data }, { status });
 }
 
-export function errorResponse(error: unknown): NextResponse {
+export function errorResponse(error: unknown, request?: Request): NextResponse {
   const apiError =
     error instanceof ApiError
       ? error
@@ -27,7 +27,7 @@ export function errorResponse(error: unknown): NextResponse {
 
   const response = NextResponse.json(apiError.toJSON(), { status: apiError.status });
   if (apiError.code === "UNAUTHORIZED") {
-    clearSessionCookie(response);
+    clearSessionCookie(response, request);
   }
   if (apiError.retryAfterSeconds) {
     response.headers.set("retry-after", String(apiError.retryAfterSeconds));
@@ -43,7 +43,8 @@ export function route<Args extends unknown[]>(
     try {
       return await handler(...args);
     } catch (error) {
-      return errorResponse(error);
+      const first = args[0];
+      return errorResponse(error, first instanceof Request ? first : undefined);
     }
   };
 }
@@ -51,6 +52,31 @@ export function route<Args extends unknown[]>(
 /* -------------------------------------------------------------------------- */
 /* Cookies + session                                                           */
 /* -------------------------------------------------------------------------- */
+
+/**
+ * The preview (and any embedded deployment) runs the app inside a third-party
+ * iframe, where browsers refuse to send SameSite=Lax cookies. When the request
+ * arrived over HTTPS we therefore issue `SameSite=None; Secure`; over plain
+ * HTTP (local `npm run dev`) we keep `Lax`, because `None` requires `Secure`.
+ * CSRF is handled by the explicit same-origin check, not by SameSite alone.
+ */
+export type CookiePolicy = { sameSite: "lax" | "none"; secure: boolean };
+
+export function cookiePolicy(request?: Request): CookiePolicy {
+  if (!request) return { sameSite: "lax", secure: false };
+
+  const forwarded = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim().toLowerCase();
+  let protocol = forwarded;
+  if (!protocol) {
+    try {
+      protocol = new URL(request.url).protocol.replace(":", "").toLowerCase();
+    } catch {
+      protocol = "http";
+    }
+  }
+
+  return protocol === "https" ? { sameSite: "none", secure: true } : { sameSite: "lax", secure: false };
+}
 
 export function readCookie(request: Request, name: string): string | undefined {
   const header = request.headers.get("cookie");
@@ -63,28 +89,42 @@ export function readCookie(request: Request, name: string): string | undefined {
 }
 
 export function sessionToken(request: Request): string | undefined {
-  return readCookie(request, SESSION_COOKIE);
+  const cookie = readCookie(request, SESSION_COOKIE);
+  if (cookie) return cookie;
+
+  // Browsers that block third-party cookies (Safari, Brave, hardened Chrome)
+  // never send the session cookie when the app runs inside an embedded frame.
+  // The client therefore keeps the same opaque token and presents it as a
+  // bearer credential — identical server-side checks, no extra trust.
+  const header = request.headers.get("authorization");
+  if (header && header.toLowerCase().startsWith("bearer ")) {
+    const value = header.slice(7).trim();
+    if (value) return value;
+  }
+  return undefined;
 }
 
-export function setSessionCookie(response: NextResponse, token: string): void {
+export function setSessionCookie(response: NextResponse, token: string, request?: Request): void {
+  const policy = cookiePolicy(request);
   response.cookies.set({
     name: SESSION_COOKIE,
     value: token,
     httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    sameSite: policy.sameSite,
+    secure: policy.secure,
     path: "/",
     maxAge: SESSION_TTL_SECONDS,
   });
 }
 
-export function clearSessionCookie(response: NextResponse): void {
+export function clearSessionCookie(response: NextResponse, request?: Request): void {
+  const policy = cookiePolicy(request);
   response.cookies.set({
     name: SESSION_COOKIE,
     value: "",
     httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    sameSite: policy.sameSite,
+    secure: policy.secure,
     path: "/",
     maxAge: 0,
   });

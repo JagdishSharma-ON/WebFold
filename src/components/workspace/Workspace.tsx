@@ -1,9 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { ApiClientError, apiFetch } from "@/lib/api-client";
-import { toRgba } from "@/lib/color";
+import { clearStoredToken } from "@/lib/client-session";
+import { LogoMark, Wordmark } from "@/components/ui/Logo";
 import { themeStyle, gridTemplate } from "@/lib/theme";
 import type { Folder, LinkItem, Preferences, PublicUser, Tab, WorkspacePayload } from "@/lib/models";
 import { TabStrip } from "./TabStrip";
@@ -33,8 +33,6 @@ const byOrder = (a: { sortOrder: number; createdAt: string }, b: { sortOrder: nu
   a.sortOrder - b.sortOrder || a.createdAt.localeCompare(b.createdAt);
 
 export function Workspace({ initial }: { initial: WorkspacePayload }) {
-  const router = useRouter();
-
   const [user, setUser] = useState<PublicUser>(initial.user);
   const [preferences, setPreferences] = useState<Preferences>(initial.preferences);
   const [folders, setFolders] = useState<Folder[]>(initial.folders);
@@ -71,13 +69,12 @@ export function Workspace({ initial }: { initial: WorkspacePayload }) {
   const handleError = useCallback(
     (error: unknown) => {
       if (error instanceof ApiClientError && error.status === 401) {
-        router.replace("/");
-        router.refresh();
+        window.location.replace("/login");
         return "Your session ended — please sign in again.";
       }
       return error instanceof ApiClientError ? error.message : "Something went wrong. Please try again.";
     },
-    [router],
+    [],
   );
 
   /* ------------------------------------------------------------------ */
@@ -387,8 +384,9 @@ export function Workspace({ initial }: { initial: WorkspacePayload }) {
     } catch {
       /* even if the request fails we drop the local session view */
     }
-    router.replace("/");
-    router.refresh();
+    clearStoredToken();
+    // Hard navigation so no cached router state can resurrect the workspace.
+    window.location.replace("/");
   }
 
   /* ------------------------------------------------------------------ */
@@ -444,9 +442,7 @@ export function Workspace({ initial }: { initial: WorkspacePayload }) {
         <header
           className="sticky top-0 z-30 border-b border-white/10"
           style={{
-            background: toRgba(preferences.backgroundColor, 0.55),
-            backdropFilter: "blur(20px) saturate(140%)",
-            WebkitBackdropFilter: "blur(20px) saturate(140%)",
+            background: "var(--wf-bg)",
           }}
         >
           <div className="mx-auto flex w-full max-w-6xl items-center gap-2 px-3 py-2 sm:px-5">
@@ -456,10 +452,8 @@ export function Workspace({ initial }: { initial: WorkspacePayload }) {
               className="flex shrink-0 items-center gap-2 rounded-xl px-1 py-1 text-left transition hover:opacity-90"
               aria-label="Go to WebFold home"
             >
-              <span className="grid h-8 w-8 place-items-center rounded-xl bg-gradient-to-br from-violet-500 to-sky-400 text-base shadow-lg shadow-violet-900/30">
-                🗂️
-              </span>
-              <span className="hidden text-sm font-semibold tracking-tight sm:block">WebFold</span>
+              <LogoMark className="h-8 w-8 !rounded-[8px]" />
+              <Wordmark className="hidden sm:block" />
             </button>
 
             <div className="min-w-0 flex-1 px-1">
@@ -504,16 +498,16 @@ export function Workspace({ initial }: { initial: WorkspacePayload }) {
             ))}
           </nav>
 
-          <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+          <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
             <div>
-              <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
+              <h1 className="text-[22px] font-semibold tracking-[-0.02em] sm:text-[26px]">
                 {currentFolder ? currentFolder.name : "Your WebFold"}
               </h1>
-              <p className="mt-0.5 text-xs text-white/45">
+              <p className="mt-1 text-[12px] text-white/40">
                 {counts}
                 {initial.storage === "embedded" ? (
-                  <span className="ml-2 rounded-full border border-amber-300/30 bg-amber-400/10 px-2 py-0.5 text-[10px] uppercase tracking-wide text-amber-100">
-                    local preview database
+                  <span className="ml-2 rounded-full border border-white/15 px-2 py-0.5 text-[10px] uppercase tracking-[0.08em] text-white/40">
+                    local database
                   </span>
                 ) : null}
               </p>
@@ -526,7 +520,7 @@ export function Workspace({ initial }: { initial: WorkspacePayload }) {
                   setDialogError(null);
                   setDialog({ kind: "createFolder", parentId: currentId });
                 }}
-                className="wf-interactive rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-medium text-white/85 hover:bg-white/10"
+                className="wf-btn wf-btn--secondary"
               >
                 + Category
               </button>
@@ -537,7 +531,7 @@ export function Workspace({ initial }: { initial: WorkspacePayload }) {
                     setDialogError(null);
                     setDialog({ kind: "createLink", folderId: currentFolder.id });
                   }}
-                  className="wf-interactive rounded-xl bg-gradient-to-r from-violet-500 to-sky-500 px-3 py-1.5 text-xs font-semibold text-white shadow-lg shadow-violet-900/25 hover:brightness-110"
+                  className="wf-btn wf-btn--primary"
                 >
                   + Link
                 </button>
@@ -548,7 +542,7 @@ export function Workspace({ initial }: { initial: WorkspacePayload }) {
           {/* Categories */}
           <div className="mb-6">
             {visibleFolders.length ? (
-              <h2 className="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/35">Categories</h2>
+              <h2 className="mb-2.5 text-[10.5px] font-semibold uppercase tracking-[0.16em] text-white/30">Categories</h2>
             ) : null}
             <div className="grid gap-3" style={{ gridTemplateColumns: gridTemplate(preferences.folderLayout) }}>
               {visibleFolders.map((folder, index) => (
@@ -593,7 +587,7 @@ export function Workspace({ initial }: { initial: WorkspacePayload }) {
           {currentFolder ? (
             <div>
               {visibleLinks.length ? (
-                <h2 className="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/35">Links</h2>
+                <h2 className="mb-2.5 text-[10.5px] font-semibold uppercase tracking-[0.16em] text-white/30">Links</h2>
               ) : null}
               <div className="grid gap-3" style={{ gridTemplateColumns: gridTemplate(preferences.linkLayout) }}>
                 {visibleLinks.map((link, index) => (

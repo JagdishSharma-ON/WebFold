@@ -126,14 +126,14 @@ export function mapPreferences(row: Row): Preferences {
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {
-  backgroundColor: "#0b1020",
+  backgroundColor: "#0a0a0a",
   backgroundImage: null,
   backgroundBlur: 0,
   borderStyle: "matte",
   borderColor: "#ffffff",
-  borderAlpha: 18,
-  accentColor: "#8b5cf6",
-  cornerRadius: 20,
+  borderAlpha: 10,
+  accentColor: "#fafafa",
+  cornerRadius: 12,
   folderLayout: "grid",
   linkLayout: "grid",
   animationStyle: "smooth",

@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { Modal } from "@/components/ui/Modal";
-import { EMOJI_CHOICES, TILE_COLORS } from "@/lib/color";
+import { DEFAULT_FOLDER_COLOR, DEFAULT_LINK_COLOR, EMOJI_CHOICES, TILE_COLORS } from "@/lib/color";
 import { createFolderSchema, createLinkSchema } from "@/lib/validation";
 import type { Folder, LinkItem } from "@/lib/models";
 
@@ -30,7 +30,7 @@ function Field({
       </label>
       {children}
       {error ? (
-        <p className="mt-1.5 text-xs text-rose-300">{error}</p>
+        <p className="mt-1.5 text-[12px] text-red-300">{error}</p>
       ) : hint ? (
         <p className="mt-1.5 text-xs text-white/35">{hint}</p>
       ) : null}
@@ -89,8 +89,8 @@ function IconPicker({
           onClick={() => onChange(null)}
           className={`flex w-full items-center gap-2 rounded-lg border px-2.5 py-2 text-xs transition ${
             value === null
-              ? "border-violet-300/70 bg-violet-400/15 text-white"
-              : "border-white/15 bg-white/5 text-white/60 hover:bg-white/10"
+              ? "border-white/70 bg-white/10 text-white"
+              : "border-white/12 bg-transparent text-white/55 hover:bg-white/5"
           }`}
         >
           <span aria-hidden="true">✨</span>
@@ -107,8 +107,8 @@ function IconPicker({
             aria-pressed={value === emoji}
             className={`grid h-8 w-8 place-items-center rounded-lg border text-base transition hover:scale-105 ${
               value === emoji
-                ? "border-violet-300/70 bg-violet-400/20"
-                : "border-white/12 bg-white/5 hover:bg-white/10"
+                ? "border-white/70 bg-white/15"
+                : "border-white/10 bg-transparent hover:bg-white/5"
             }`}
           >
             {emoji}
@@ -150,18 +150,10 @@ function SubmitRow({
 }) {
   return (
     <>
-      <button
-        type="button"
-        onClick={onCancel}
-        className="rounded-xl border border-white/15 px-3.5 py-2 text-sm text-white/75 transition hover:bg-white/10"
-      >
+      <button type="button" onClick={onCancel} className="wf-btn wf-btn--secondary">
         Cancel
       </button>
-      <button
-        type="submit"
-        disabled={pending}
-        className="wf-interactive rounded-xl bg-gradient-to-r from-violet-500 to-sky-500 px-4 py-2 text-sm font-semibold text-white shadow-lg shadow-violet-900/30 hover:brightness-110 disabled:opacity-60"
-      >
+      <button type="submit" disabled={pending} className="wf-btn wf-btn--primary">
         {pending ? "Saving…" : submitLabel}
       </button>
     </>
@@ -194,14 +186,14 @@ export function FolderDialog({
   onSubmit: (draft: FolderDraft) => void;
 }) {
   const [name, setName] = useState("");
-  const [color, setColor] = useState("#6366f1");
+  const [color, setColor] = useState(DEFAULT_FOLDER_COLOR);
   const [icon, setIcon] = useState("📁");
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
     if (!open) return;
     setName(initial?.name ?? "");
-    setColor(initial?.color ?? "#6366f1");
+    setColor(initial?.color ?? DEFAULT_FOLDER_COLOR);
     setIcon(initial?.icon ?? "📁");
     setErrors({});
   }, [open, initial]);
@@ -251,7 +243,7 @@ export function FolderDialog({
         </Field>
 
         {serverError ? (
-          <p role="alert" className="rounded-lg border border-rose-400/35 bg-rose-500/10 px-2.5 py-2 text-xs text-rose-100">
+          <p role="alert" className="rounded-[8px] border border-red-500/40 bg-red-500/10 px-2.5 py-2 text-[12px] text-red-200">
             {serverError}
           </p>
         ) : null}
@@ -297,7 +289,7 @@ export function LinkDialog({
 }) {
   const [name, setName] = useState("");
   const [url, setUrl] = useState("");
-  const [color, setColor] = useState("#10b981");
+  const [color, setColor] = useState(DEFAULT_LINK_COLOR);
   const [icon, setIcon] = useState<string | null>(null);
   const [iconType, setIconType] = useState<LinkItem["iconType"]>("auto");
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -306,7 +298,7 @@ export function LinkDialog({
     if (!open) return;
     setName(initial?.name ?? "");
     setUrl(initial?.url ?? "");
-    setColor(initial?.color ?? "#10b981");
+    setColor(initial?.color ?? DEFAULT_LINK_COLOR);
     setIcon(initial?.icon ?? null);
     setIconType(initial?.iconType ?? "auto");
     setErrors({});
@@ -386,7 +378,7 @@ export function LinkDialog({
         </Field>
 
         {serverError ? (
-          <p role="alert" className="rounded-lg border border-rose-400/35 bg-rose-500/10 px-2.5 py-2 text-xs text-rose-100">
+          <p role="alert" className="rounded-[8px] border border-red-500/40 bg-red-500/10 px-2.5 py-2 text-[12px] text-red-200">
             {serverError}
           </p>
         ) : null}
@@ -423,19 +415,10 @@ export function ConfirmDialog({
   return (
     <Modal open={open} onClose={onClose} size="sm" title={title} description={description}>
       <div className="flex justify-end gap-2">
-        <button
-          type="button"
-          onClick={onClose}
-          className="rounded-xl border border-white/15 px-3.5 py-2 text-sm text-white/75 transition hover:bg-white/10"
-        >
+        <button type="button" onClick={onClose} className="wf-btn wf-btn--secondary">
           Keep it
         </button>
-        <button
-          type="button"
-          onClick={onConfirm}
-          disabled={pending}
-          className="rounded-xl bg-rose-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-rose-400 disabled:opacity-60"
-        >
+        <button type="button" onClick={onConfirm} disabled={pending} className="wf-btn wf-btn--danger">
           {pending ? "Deleting…" : confirmLabel}
         </button>
       </div>

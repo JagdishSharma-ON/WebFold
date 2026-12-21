@@ -1,7 +1,7 @@
-# 🗂️ WebFold
+# WebFold
 
-A personal bookmark organiser: one username, one 5-character PIN, and an unlimited tree of colour-coded
-folders and link squares — with a theme and animation style that are entirely yours.
+A personal bookmark organiser: one username, one 5-character PIN, and an unlimited tree of folders and
+link squares — in a flat, monochrome interface whose colours, borders, radius and motion are yours to set.
 
 **Stack:** Next.js 15 (App Router) · TypeScript · Tailwind CSS 4 · Supabase Postgres (`pg`) ·
 embedded PGlite for offline/CI · bcrypt PIN hashing · Vitest.
@@ -35,8 +35,10 @@ embedded PGlite for offline/CI · bcrypt PIN hashing · Vitest.
 - The PIN is hashed with **bcrypt** (cost 10). The `credentials.pin_hash` column has a `CHECK` constraint
   that only accepts a bcrypt digest, so a plaintext PIN cannot be stored even by a future bug.
 - A wrong username and a wrong PIN return the same generic error and take a comparable amount of time.
-- Sessions live in the database and the browser only holds an opaque `httpOnly` cookie. Logging out
-  deletes the session row, so the old cookie is dead server-side too.
+- Sessions live in the database and the browser only holds an opaque token. Logging out deletes the
+  session row, so the old token is dead server-side too. The token travels as an `httpOnly` cookie, and
+  as an `Authorization: Bearer` header when the browser refuses third-party cookies (see
+  [Session transport](#session-transport)).
 - Failed log-ins are throttled per username (8 failures in 10 minutes → `429`), because a 5-character
   PIN is short.
 
@@ -83,8 +85,13 @@ so PostgREST/Row-Level-Security policies never sit between the user and their da
 tests against real Postgres semantics (PGlite), which means constraints, triggers and cascades are
 covered by the suite rather than mocked.
 
-The schema lives in **one place** — `src/lib/db/schema.ts` — and is mirrored to
-`supabase/migrations/0001_init.sql` by `npm run db:sql`. A test fails if the two ever drift.
+The schema lives in **one place** — `src/lib/db/schema.ts` — and every migration in `MIGRATIONS` is
+mirrored to `supabase/migrations/<id>.sql` by `npm run db:sql`. A test fails if the two ever drift:
+
+| Migration                 | What it does                                                     |
+| ------------------------- | ---------------------------------------------------------------- |
+| `0001_init`               | Tables, constraints, indexes and `updated_at` triggers.           |
+| `0002_neutral_palette`    | Monochrome column defaults; rows still on the old defaults move over. |
 
 ---
 
@@ -114,7 +121,25 @@ To use Supabase, set `DATABASE_URL` (see below) and restart.
 | `DATABASE_POOL_MAX` | no       | `5`            | Size of the server-side connection pool.                                |
 | `PGLITE_DIR`        | no       | `.data/pglite` | Where the embedded database stores data (`memory://` for throwaway).     |
 
-`NODE_ENV=production` also switches the session cookie to `Secure`.
+### Session transport
+
+The token is delivered three ways so that a normal browser, a server-rendered page and an embedded
+third-party frame all work with the same server-side checks:
+
+1. **Cookie** — `wf_session`, `httpOnly`, 30 days. Over HTTPS the cookie becomes `SameSite=None; Secure`
+   (detected from `x-forwarded-proto`), which is what an app inside an iframe needs; over plain HTTP it
+   stays `SameSite=Lax`, because `None` is only legal with `Secure`.
+2. **Bearer header** — sign-in responses also return the opaque token, which the client keeps in
+   `localStorage` and sends as `Authorization: Bearer …`. Browsers that block third-party cookies
+   entirely (Safari ITP, Brave, hardened Chrome) would otherwise loop between `/login` and `/app`.
+3. **Server render** — `/app` renders the workspace directly when the cookie is present. Without a
+   cookie it renders `WorkspaceBoot`, which tries the bearer token and redirects to `/login` if that is
+   gone too.
+
+Both paths hit the same `requireSession()`, so a revoked session fails everywhere at once. The trade-off
+is explicit: the mirror copy in `localStorage` is readable by injected script, which is why the app ships
+no third-party scripts, renders all user text through React (never `innerHTML`), and keeps the token
+opaque and short-lived on the server.
 
 There is no `NEXT_PUBLIC_*` secret: the browser never talks to the database directly.
 
@@ -132,7 +157,8 @@ To point an environment at it:
    `postgresql://postgres.wpkubgdifcljmgtsffue:<password>@aws-0-ap-south-1.pooler.supabase.com:6543/postgres?sslmode=require`
 3. Put it in `.env.local` (or your host's environment settings) as `DATABASE_URL`.
 4. Migrations run automatically on the first query. To run them explicitly:
-   `npm run db:migrate` (or paste `supabase/migrations/0001_init.sql` into the SQL editor).
+   `npm run db:migrate` (or paste `supabase/migrations/0001_init.sql` and
+   `supabase/migrations/0002_neutral_palette.sql`, in order, into the SQL editor).
 
 The tables are protected: Row Level Security is **enabled on every table with no permissive policies**,
 and `anon` / `authenticated` have no grants. Only the application's own Postgres role can read or write,
@@ -147,10 +173,10 @@ and that connection never leaves the server.
 | `npm run dev`         | Dev server on `0.0.0.0:3000` (preview-friendly).                   |
 | `npm run build`       | Production build.                                                  |
 | `npm start`           | Serve the production build.                                        |
-| `npm test`            | Full Vitest suite (69 tests).                                      |
+| `npm test`            | Full Vitest suite (77 tests).                                      |
 | `npm run test:watch`  | Watch mode.                                                        |
 | `npm run typecheck`   | `tsc --noEmit`.                                                    |
-| `npm run db:sql`      | Regenerate `supabase/migrations/0001_init.sql` from the TS schema.  |
+| `npm run db:sql`      | Regenerate `supabase/migrations/*.sql` from the TS schema.          |
 | `npm run db:migrate`  | Apply pending migrations to `DATABASE_URL`.                        |
 
 ---
@@ -161,17 +187,17 @@ and that connection never leaves the server.
 npm test
 ```
 
-69 tests, no network or Supabase credentials required — each test file boots its own in-memory Postgres
+77 tests, no network or Supabase credentials required — each test file boots its own in-memory Postgres
 (PGlite) with the production migrations applied, then exercises the real route handlers.
 
 | File                     | Covers                                                                                                       |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------ |
-| `tests/auth.test.ts`     | Sign-up, hashed PIN storage, case-insensitive usernames, duplicate names, PIN length (4/6/space), generic credential errors, wrong PIN vs unknown user, throttling, session persistence, log-out invalidation, forged/expired tokens, CSRF origin check. |
+| `tests/auth.test.ts`     | Sign-up, hashed PIN storage, case-insensitive usernames, duplicate names, PIN length (4/6/space), generic credential errors, wrong PIN vs unknown user, throttling, session persistence, log-out invalidation, forged/expired tokens, CSRF origin check, cookie attributes over HTTP vs HTTPS, bearer-token sessions for cookie-blocked frames. |
 | `tests/folders.test.ts`  | 3-level nesting, per-level `sort_order`, duplicate names, unknown parent, self/descendant moves, rename/recolour, cascade delete of subtree + links + tabs, cross-user isolation, auth required. |
 | `tests/links.test.ts`    | CRUD, `https://` normalisation, emoji icons, unsafe URL rejection, foreign folders, append order, favicon/resource-type inference. |
 | `tests/reorder.test.ts`  | Folder order, sibling-only reordering, link order, tab reorder + close, foreign-id rejection.                  |
 | `tests/preferences.test.ts` | Defaults, full theme/layout/animation persistence, invalid values, clearing the background image, per-user isolation, avatar upload. |
-| `tests/schema.test.ts`   | Migration file ↔ TS schema sync, table inventory, plaintext-PIN rejection, lowercase username enforcement, cascade delete, cycle guard, cross-user parent rejection. |
+| `tests/schema.test.ts`   | Migration files ↔ TS schema sync (all migrations), neutral palette defaults, table inventory, plaintext-PIN rejection, lowercase username enforcement, cascade delete, cycle guard, cross-user parent rejection. |
 | `tests/validation.test.ts` | Username normalisation, PIN rules, URL schemes, payload defaults.                                          |
 
 ---
@@ -191,8 +217,8 @@ Codes: `VALIDATION_ERROR` (422), `INVALID_CREDENTIALS` (401), `USERNAME_TAKEN` (
 
 | Method | Path                  | Body / notes                                                        |
 | ------ | --------------------- | ------------------------------------------------------------------- |
-| POST   | `/api/auth/signup`    | `{ username, pin, confirmPin? }` → sets the session cookie          |
-| POST   | `/api/auth/login`     | `{ username, pin }` → sets the session cookie                       |
+| POST   | `/api/auth/signup`    | `{ username, pin, confirmPin? }` → `{ user, token, storage }` + cookie |
+| POST   | `/api/auth/login`     | `{ username, pin }` → `{ user, token, storage }` + cookie            |
 | POST   | `/api/auth/logout`    | Deletes the session row and clears the cookie                       |
 | GET    | `/api/auth/session`   | `{ user, preferences, storage }`                                    |
 | GET    | `/api/workspace`      | `{ user, preferences, folders, links, tabs, storage }`               |
@@ -212,8 +238,8 @@ Codes: `VALIDATION_ERROR` (422), `INVALID_CREDENTIALS` (401), `USERNAME_TAKEN` (
 | DELETE | `/api/tabs`           | `{ folderId }` — close                                              |
 | GET    | `/api/health`         | `{ status, database, latencyMs, serverTime }`                       |
 
-State-changing requests are checked against the `Origin` header (CSRF) in addition to `SameSite=Lax`
-cookies. Every payload is validated twice: in the form with the same Zod schema, and again in the route
+State-changing requests are checked against the `Origin` header (CSRF) in addition to the session cookie,
+and the same `requireSession()` accepts either the cookie or a bearer token. Every payload is validated twice: in the form with the same Zod schema, and again in the route
 handler.
 
 ---
@@ -244,8 +270,17 @@ statement when something is dropped.
   email, no password reset. Supabase Auth is built around email/phone identities, so WebFold stores
   accounts in `public.users` + `public.credentials` (bcrypt) and keeps its own session table. The data
   still lives entirely in Supabase Postgres.
-- **Server-side sessions.** An opaque 32-byte token in an `httpOnly`, `SameSite=Lax` cookie; only its
-  SHA-256 hash is stored in `sessions`. Log out deletes the row — invalidation is instant and testable.
+- **Server-side sessions.** An opaque 32-byte token in an `httpOnly` cookie (`SameSite=None; Secure`
+  behind TLS, `Lax` on plain HTTP) or an `Authorization` header; only its SHA-256 hash is stored in
+  `sessions`. Log out deletes the row — invalidation is instant and testable.
+- **Solid monochrome, not decoration.** No gradients, glows, translucent glass or drop shadows beyond a
+  single-layer surface shadow. The palette is one background colour, one ink colour and surfaces derived
+  from the background by fixed lightness steps (`src/lib/theme.ts`), so any background a user picks —
+  near-black, graphite or light — keeps readable contrast. Tiles are a flat fill of the colour you
+  choose. Defaults are `#0a0a0a` background, `#fafafa` accent, 10 % white borders, 12 px radius, with
+  user-chosen greys plus a few deep muted tones in the colour picker.
+- **Density over decoration.** 13 px body copy, 10–11 px uppercase section labels, 1 px borders, and a
+  single inverse (white-on-black) primary button per view.
 - **Direct Postgres, locked-down API surface.** No PostgREST exposure of user tables; RLS is on with no
   policies, grants revoked, and the browser never holds database credentials.
 - **Images live in Postgres** (avatar ≤ 320 px, background ≤ 1600 px, re-encoded to JPEG in the browser
@@ -269,7 +304,7 @@ Three findings from the initial dependency set were real and are fixed:
 | [GHSA-82fw-gwwq-j7x9](https://github.com/advisories/GHSA-82fw-gwwq-j7x9), [GHSA-qxg6-89mg-rqv8](https://github.com/advisories/GHSA-qxg6-89mg-rqv8) — `@vitest/mocker` path traversal / code injection | moderate | `vitest@3.2.4` | same upgrade (`@vitest/mocker@4.1.12`) |
 
 Both are dev/build-time dependencies, not shipped to the browser, but they run attacker-reachable code paths
-on developer machines and CI, so they are pinned shut. Every change was re-verified: 69/69 tests, clean
+on developer machines and CI, so they are pinned shut. Every change was re-verified: 77/77 tests, clean
 `next build`, and the compiled stylesheet still contains the design tokens (`.wf-tile`, `--wf-radius`,
 `wf-bounce-in`, …) — i.e. the overridden postcss did not disturb Next's CSS pipeline.
 
@@ -294,7 +329,7 @@ Two notes for contributors:
 **Supabase**
 
 Nothing else to enable — the schema is already applied. If you fork this and use your own project, run
-`npm run db:sql` then paste `supabase/migrations/0001_init.sql` into the SQL editor, or set
+`npm run db:sql` then paste `supabase/migrations/*.sql` (in order) into the SQL editor, or set
 `DATABASE_URL` and run `npm run db:migrate`.
 
 ---

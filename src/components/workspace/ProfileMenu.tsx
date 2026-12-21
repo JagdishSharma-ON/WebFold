@@ -42,12 +42,12 @@ export function ProfileMenu({
         onClick={() => setOpen((value) => !value)}
         aria-haspopup="menu"
         aria-expanded={open}
-        className="wf-interactive flex items-center gap-2 rounded-full border border-white/15 bg-white/5 py-1 pl-1 pr-2.5 hover:bg-white/10"
+        className="wf-interactive flex items-center gap-2 rounded-full border border-white/10 bg-transparent py-1 pl-1 pr-2.5 hover:border-white/25 hover:bg-white/5"
       >
         {user.avatarUrl ? (
           <img src={user.avatarUrl} alt="" className="h-8 w-8 rounded-full object-cover" />
         ) : (
-          <span className="grid h-8 w-8 place-items-center rounded-full bg-gradient-to-br from-violet-500 to-sky-500 text-sm font-bold text-white">
+          <span className="grid h-8 w-8 place-items-center rounded-full border border-white/15 bg-[#27272a] text-[13px] font-semibold text-white">
             {initial}
           </span>
         )}
@@ -71,7 +71,7 @@ export function ProfileMenu({
       {open ? (
         <div
           role="menu"
-          className="wf-glass wf-dropdown absolute right-0 z-50 mt-2 w-52 origin-top-right overflow-hidden p-1.5"
+          className="wf-glass wf-dropdown absolute right-0 z-50 mt-2 w-56 origin-top-right overflow-hidden p-1.5"
         >
           <div className="px-2.5 py-2">
             <p className="truncate text-sm font-semibold">{user.username}</p>
@@ -85,9 +85,9 @@ export function ProfileMenu({
               setOpen(false);
               onSettings();
             }}
-            className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-white/85 transition hover:bg-white/10 hover:text-white"
+            className="flex w-full items-center gap-2.5 rounded-[8px] px-2.5 py-2 text-[13px] text-white/80 transition hover:bg-white/10 hover:text-white"
           >
-            <span aria-hidden="true">⚙️</span> Settings
+            <span aria-hidden="true" className="text-white/40">⌘</span> Settings
           </button>
           <button
             type="button"
@@ -97,9 +97,9 @@ export function ProfileMenu({
               onLogOut();
             }}
             disabled={loggingOut}
-            className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-rose-200 transition hover:bg-rose-500/15 disabled:opacity-50"
+            className="flex w-full items-center gap-2.5 rounded-[8px] px-2.5 py-2 text-[13px] text-red-300 transition hover:bg-red-500/10 disabled:opacity-50"
           >
-            <span aria-hidden="true">⏻</span> {loggingOut ? "Logging out…" : "Log out"}
+            <span aria-hidden="true" className="text-white/40">⏻</span> {loggingOut ? "Logging out…" : "Log out"}
           </button>
         </div>
       ) : null}

@@ -1,18 +1,20 @@
 @import "tailwindcss";
 
 /* -------------------------------------------------------------------------- */
-/* Design tokens                                                              */
+/* Design tokens — solid monochrome, no gradients                             */
+/* The user's saved theme overrides these through inline CSS variables.       */
 /* -------------------------------------------------------------------------- */
 :root {
-  --wf-bg: #0b1020;
-  --wf-radius: 20px;
-  --wf-accent: #8b5cf6;
-  --wf-border: rgba(255, 255, 255, 0.18);
-  --wf-text: #eef1ff;
-  --wf-text-muted: rgba(238, 241, 255, 0.62);
-  --wf-surface: rgba(255, 255, 255, 0.07);
-  --wf-surface-strong: rgba(255, 255, 255, 0.12);
-  --wf-shadow: 0 18px 40px -18px rgba(0, 0, 0, 0.75);
+  --wf-bg: #0a0a0a;
+  --wf-radius: 12px;
+  --wf-accent: #fafafa;
+  --wf-border: rgba(255, 255, 255, 0.1);
+  --wf-text: #fafafa;
+  --wf-text-muted: rgba(250, 250, 250, 0.55);
+  --wf-surface: #141414;
+  --wf-surface-strong: #1c1c1c;
+  --wf-surface-hover: #1f1f1f;
+  --wf-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 12px 32px -16px rgba(0, 0, 0, 0.8);
   --wf-enter-duration: 260ms;
   color-scheme: dark;
 }
@@ -34,10 +36,11 @@ body {
     "Apple Color Emoji", "Segoe UI Emoji", sans-serif;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 }
 
 ::selection {
-  background: color-mix(in srgb, var(--wf-accent) 55%, transparent);
+  background: color-mix(in srgb, var(--wf-accent) 35%, transparent);
 }
 
 button,
@@ -49,12 +52,12 @@ textarea {
 }
 
 :focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--wf-accent) 80%, white 20%);
+  outline: 2px solid var(--wf-accent);
   outline-offset: 2px;
 }
 
 /* -------------------------------------------------------------------------- */
-/* Background layers (colour + user image + blur)                              */
+/* Background layers: one flat colour, optional user image, flat scrim.        */
 /* -------------------------------------------------------------------------- */
 .wf-backdrop {
   position: fixed;
@@ -66,67 +69,55 @@ textarea {
 
 .wf-backdrop__image {
   position: absolute;
-  /* Slightly oversized so the blur never reveals an edge. */
+  /* Oversized so a heavy blur never reveals an edge. */
   inset: -40px;
   background-size: cover;
   background-position: center;
-  transform: scale(1.02);
-  transition: filter 220ms ease;
-}
-
-.wf-backdrop__glow {
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(60% 50% at 12% 0%, color-mix(in srgb, var(--wf-accent) 32%, transparent), transparent 70%),
-    radial-gradient(50% 45% at 92% 8%, rgba(56, 189, 248, 0.22), transparent 72%);
-  opacity: 0.85;
-  pointer-events: none;
+  transition: filter 200ms ease;
 }
 
 .wf-backdrop__scrim {
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(4, 6, 16, 0.18), rgba(4, 6, 16, 0.55));
+  background: var(--wf-bg);
+  opacity: 0.62;
   pointer-events: none;
 }
 
 /* -------------------------------------------------------------------------- */
-/* Theming for surfaces                                                        */
+/* Surfaces                                                                    */
 /* -------------------------------------------------------------------------- */
+.wf-surface {
+  border-radius: var(--wf-radius);
+  background: var(--wf-surface);
+  border: 1px solid var(--wf-border);
+}
+
 [data-border="matte"] .wf-surface {
   border: 1px solid var(--wf-border);
 }
 
 [data-border="glossy"] .wf-surface {
-  border: 1px solid color-mix(in srgb, var(--wf-border) 70%, white 30%);
+  border: 1px solid color-mix(in srgb, var(--wf-border) 55%, var(--wf-text) 45%);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.28),
-    var(--wf-shadow);
+    inset 0 1px 0 color-mix(in srgb, var(--wf-text) 12%, transparent),
+    0 1px 2px rgba(0, 0, 0, 0.4);
 }
 
 [data-border="outline"] .wf-surface {
-  border: 1.5px solid color-mix(in srgb, var(--wf-border) 85%, white 15%);
+  border: 1.5px solid color-mix(in srgb, var(--wf-border) 80%, var(--wf-text) 20%);
   background: transparent;
 }
 
 [data-border="none"] .wf-surface {
-  border: 1px solid transparent;
+  border-color: transparent;
 }
 
-.wf-surface {
-  border-radius: var(--wf-radius);
-  background: var(--wf-surface);
-  backdrop-filter: blur(14px) saturate(140%);
-  -webkit-backdrop-filter: blur(14px) saturate(140%);
-}
-
+/* Panels and dialogs: solid, flat, one pixel of border. */
 .wf-glass {
-  border-radius: calc(var(--wf-radius) * 0.85);
-  background: color-mix(in srgb, var(--wf-bg) 62%, rgba(10, 14, 28, 0.72));
-  border: 1px solid color-mix(in srgb, var(--wf-border) 60%, transparent);
-  backdrop-filter: blur(22px) saturate(150%);
-  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  border-radius: calc(var(--wf-radius) + 4px);
+  background: var(--wf-surface-strong);
+  border: 1px solid var(--wf-border);
   box-shadow: var(--wf-shadow);
 }
 
@@ -169,44 +160,43 @@ textarea {
 @keyframes wf-slide-in {
   from {
     opacity: 0;
-    transform: translateY(14px) scale(0.985);
+    transform: translateY(10px);
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translateY(0);
   }
 }
 
 @keyframes wf-fade-out {
   from {
     opacity: 1;
-    transform: scale(1);
   }
   to {
     opacity: 0;
-    transform: scale(0.96);
+    transform: scale(0.97);
   }
 }
 
 @keyframes wf-dropdown-in {
   from {
     opacity: 0;
-    transform: translateY(-8px) scale(0.96);
+    transform: translateY(-6px);
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translateY(0);
   }
 }
 
 @keyframes wf-modal-in {
   from {
     opacity: 0;
-    transform: translateY(18px) scale(0.97);
+    transform: translateY(12px);
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translateY(0);
   }
 }
 
@@ -234,32 +224,32 @@ textarea {
 }
 
 .wf-dropdown {
-  animation: wf-dropdown-in 160ms ease-out both;
+  animation: wf-dropdown-in 140ms ease-out both;
 }
 [data-anim="bubbly"] .wf-dropdown {
-  animation: wf-bounce-in 320ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation: wf-bounce-in 300ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
 [data-anim="instant"] .wf-dropdown {
   animation: none;
 }
 
 .wf-modal {
-  animation: wf-modal-in 200ms ease-out both;
+  animation: wf-modal-in 180ms ease-out both;
 }
 [data-anim="bubbly"] .wf-modal {
-  animation: wf-bounce-in 380ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation: wf-bounce-in 360ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
 [data-anim="instant"] .wf-modal {
   animation: none;
 }
 
-/* Springy hover feedback, unless the user picked Instant. */
 .wf-interactive {
   transition:
-    transform 180ms cubic-bezier(0.34, 1.4, 0.64, 1),
-    box-shadow 180ms ease,
-    border-color 180ms ease,
-    background-color 180ms ease;
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease,
+    transform 140ms ease,
+    box-shadow 140ms ease;
 }
 
 [data-anim="instant"] .wf-interactive {
@@ -278,7 +268,63 @@ textarea {
 }
 
 /* -------------------------------------------------------------------------- */
-/* Tiles                                                                      */
+/* Buttons                                                                     */
+/* -------------------------------------------------------------------------- */
+.wf-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  border-radius: calc(var(--wf-radius) * 0.7);
+  border: 1px solid transparent;
+  padding: 0.5rem 0.85rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+/* Primary: solid inverse (white on dark themes, black on light ones). */
+.wf-btn--primary {
+  background: var(--wf-text);
+  color: var(--wf-bg);
+  border-color: var(--wf-text);
+}
+
+.wf-btn--primary:hover {
+  opacity: 0.88;
+}
+
+.wf-btn--primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.wf-btn--secondary {
+  background: transparent;
+  color: var(--wf-text);
+  border-color: var(--wf-border);
+}
+
+.wf-btn--secondary:hover {
+  background: var(--wf-surface-hover);
+  border-color: color-mix(in srgb, var(--wf-border) 60%, var(--wf-text) 40%);
+}
+
+.wf-btn--danger {
+  background: #dc2626;
+  color: #ffffff;
+  border-color: #dc2626;
+}
+
+.wf-btn--danger:hover {
+  background: #ef4444;
+  border-color: #ef4444;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Tiles                                                                       */
 /* -------------------------------------------------------------------------- */
 .wf-tile {
   position: relative;
@@ -293,21 +339,10 @@ textarea {
   aspect-ratio: 1 / 1;
   min-height: 0;
   overflow: hidden;
-  isolation: isolate;
-}
-
-.wf-tile::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(160deg, rgba(255, 255, 255, 0.22), transparent 55%);
-  opacity: 0.55;
-  pointer-events: none;
-  z-index: -1;
 }
 
 .wf-tile:hover {
-  transform: translateY(-3px) scale(1.015);
+  transform: translateY(-2px);
 }
 
 .wf-tile--compact .wf-tile__glyph {
@@ -323,27 +358,26 @@ textarea {
   flex-direction: row;
   justify-content: flex-start;
   gap: 0.85rem;
-  padding: 0.7rem 0.9rem;
+  padding: 0.75rem 0.95rem;
   text-align: left;
 }
 
 .wf-tile--list .wf-tile__glyph {
-  font-size: 1.4rem;
+  font-size: 1.35rem;
 }
 
 .wf-tile__glyph {
-  font-size: 2rem;
+  font-size: 1.9rem;
   line-height: 1;
-  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.35));
   display: grid;
   place-items: center;
 }
 
 .wf-tile__label {
-  font-size: 0.85rem;
+  font-size: 0.8125rem;
   font-weight: 600;
-  letter-spacing: 0.01em;
-  line-height: 1.25;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
   overflow: hidden;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -360,15 +394,15 @@ textarea {
   height: 26px;
   width: 26px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  background: rgba(9, 12, 24, 0.72);
-  color: #fecdd3;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: #18181b;
+  color: #fca5a5;
   opacity: 0;
-  transform: scale(0.85);
+  transform: scale(0.9);
   transition:
-    opacity 150ms ease,
-    transform 150ms ease,
-    background-color 150ms ease;
+    opacity 140ms ease,
+    transform 140ms ease,
+    background-color 140ms ease;
 }
 
 .wf-tile:hover .wf-tile__delete,
@@ -378,18 +412,18 @@ textarea {
 }
 
 .wf-tile__delete:hover {
-  background: #e11d48;
-  color: white;
+  background: #b91c1c;
+  color: #ffffff;
+  border-color: #b91c1c;
 }
 
 .wf-tile--drag-over {
-  outline: 2px dashed color-mix(in srgb, var(--wf-accent) 85%, white 15%);
+  outline: 2px dashed color-mix(in srgb, var(--wf-text) 55%, transparent);
   outline-offset: 3px;
 }
 
 .wf-tile--dragging {
-  opacity: 0.45;
-  transform: scale(0.97);
+  opacity: 0.4;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -397,44 +431,49 @@ textarea {
 /* -------------------------------------------------------------------------- */
 .wf-input {
   width: 100%;
-  border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(8, 11, 22, 0.55);
-  padding: 0.65rem 0.8rem;
-  font-size: 0.9rem;
-  transition: border-color 150ms ease, box-shadow 150ms ease;
+  border-radius: calc(var(--wf-radius) * 0.65);
+  border: 1px solid var(--wf-border);
+  background: var(--wf-surface);
+  padding: 0.6rem 0.75rem;
+  font-size: 0.875rem;
+  transition: border-color 140ms ease, background-color 140ms ease;
 }
 
 .wf-input::placeholder {
-  color: rgba(238, 241, 255, 0.4);
+  color: var(--wf-text-muted);
+  opacity: 0.7;
+}
+
+.wf-input:hover {
+  border-color: color-mix(in srgb, var(--wf-border) 55%, var(--wf-text) 45%);
 }
 
 .wf-input:focus {
   outline: none;
-  border-color: color-mix(in srgb, var(--wf-accent) 70%, white 30%);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--wf-accent) 24%, transparent);
+  border-color: var(--wf-text);
+  background: var(--wf-surface-strong);
 }
 
 .wf-input[aria-invalid="true"] {
-  border-color: #fb7185;
+  border-color: #ef4444;
 }
 
 .wf-label {
   display: block;
-  font-size: 0.72rem;
+  font-size: 0.6875rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: var(--wf-text-muted);
-  margin-bottom: 0.35rem;
+  margin-bottom: 0.375rem;
 }
 
 .wf-pin-input {
-  letter-spacing: 0.55em;
+  letter-spacing: 0.5em;
   text-align: center;
-  font-size: 1.35rem;
-  font-weight: 700;
-  text-indent: 0.55em;
+  font-size: 1.25rem;
+  font-weight: 600;
+  text-indent: 0.5em;
   font-variant-ligatures: none;
 }
 
@@ -444,7 +483,7 @@ textarea {
 .wf-scroll-x {
   overflow-x: auto;
   scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
+  scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
 }
 
 .wf-scroll-x::-webkit-scrollbar {
@@ -452,6 +491,6 @@ textarea {
 }
 
 .wf-scroll-x::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.18);
   border-radius: 999px;
 }

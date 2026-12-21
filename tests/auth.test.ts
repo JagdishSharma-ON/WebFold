@@ -140,6 +140,78 @@ describe("log in", () => {
   });
 });
 
+describe("session cookie policy", () => {
+  it("uses SameSite=Lax on plain HTTP (local dev)", async () => {
+    const result = await signUpUser("localdev", "abc12");
+    expect(result.setCookie ?? "").toMatch(/samesite=lax/i);
+    expect(result.setCookie ?? "").not.toMatch(/secure/i);
+  });
+
+  it("uses SameSite=None; Secure behind an HTTPS proxy (embedded preview)", async () => {
+    // The preview runs the app in a third-party iframe: a Lax cookie is never
+    // sent there, which looks like an endless login loop.
+    const { POST } = await import("@/app/api/auth/signup/route");
+    const result = await call(POST, {
+      method: "POST",
+      body: { username: "framed", pin: "abc12" },
+      headers: { "x-forwarded-proto": "https" },
+    });
+
+    expect(result.status).toBe(201);
+    expect(result.setCookie ?? "").toMatch(/samesite=none/i);
+    expect(result.setCookie ?? "").toMatch(/secure/i);
+    expect(result.setCookie ?? "").toMatch(/httponly/i);
+  });
+
+  it("clears the cookie with the same attributes on log out", async () => {
+    const { token } = await signUpUser("bye", "abc12");
+    const logout = await import("@/app/api/auth/logout/route");
+    const result = await call(logout.POST, {
+      method: "POST",
+      token: token!,
+      body: {},
+      headers: { "x-forwarded-proto": "https" },
+    });
+
+    expect(result.setCookie ?? "").toMatch(/samesite=none/i);
+    expect(result.setCookie ?? "").toMatch(/max-age=0/i);
+  });
+});
+
+describe("bearer sessions (embedded frames that block cookies)", () => {
+  it("returns the session token in the response body", async () => {
+    const result = await signUpUser("embedded", "abc12");
+    expect(typeof result.body.data.token).toBe("string");
+    expect(result.body.data.token).toHaveLength(43);
+  });
+
+  it("accepts the token as an Authorization header", async () => {
+    const { token } = await signUpUser("beareruser", "abc12");
+    const workspace = await import("@/app/api/workspace/route");
+    const result = await call(workspace.GET, { token, auth: "bearer" });
+
+    expect(result.status).toBe(200);
+    expect(result.body.data.user.username).toBe("beareruser");
+  });
+
+  it("rejects an unknown bearer token", async () => {
+    const workspace = await import("@/app/api/workspace/route");
+    const result = await call(workspace.GET, { token: "not-a-real-token", auth: "bearer" });
+    expect(result.status).toBe(401);
+  });
+
+  it("revokes the bearer token on log out", async () => {
+    const { token } = await signUpUser("bearerbye", "abc12");
+    const logout = await import("@/app/api/auth/logout/route");
+    const workspace = await import("@/app/api/workspace/route");
+
+    await call(logout.POST, { method: "POST", token: token!, auth: "bearer", body: {} });
+    const after = await call(workspace.GET, { token: token!, auth: "bearer" });
+
+    expect(after.status).toBe(401);
+  });
+});
+
 describe("sessions", () => {
   it("keeps the user signed in across requests (page reloads)", async () => {
     const { token } = await signUpUser("ana", "abc12");

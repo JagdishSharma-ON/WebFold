@@ -50,7 +50,7 @@ export function TabStrip({ tabs, folders, currentId, onNavigate, onClose, onReor
           chipBase,
           currentId === null
             ? "border-transparent bg-white text-slate-900 shadow"
-            : "border-white/15 bg-white/5 text-white/70 hover:bg-white/10 hover:text-white",
+            : "border-white/10 bg-transparent text-white/55 hover:border-white/20 hover:text-white",
         ].join(" ")}
       >
         <span aria-hidden="true">🏠</span>
@@ -85,9 +85,9 @@ export function TabStrip({ tabs, folders, currentId, onNavigate, onClose, onReor
               "cursor-grab active:cursor-grabbing",
               active
                 ? "border-transparent bg-white text-slate-900 shadow"
-                : "border-white/15 bg-white/5 text-white/70 hover:bg-white/10 hover:text-white",
+                : "border-white/10 bg-transparent text-white/55 hover:border-white/20 hover:text-white",
               draggingId === folder.id ? "opacity-40" : "",
-              overId === folder.id && draggingId !== folder.id ? "ring-2 ring-violet-300/70" : "",
+              overId === folder.id && draggingId !== folder.id ? "ring-2 ring-white/50" : "",
             ].join(" ")}
           >
             <button

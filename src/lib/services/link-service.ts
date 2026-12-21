@@ -1,3 +1,4 @@
+import { DEFAULT_LINK_COLOR } from "../color";
 import { ApiError, notFound } from "../errors";
 import { query, transaction } from "../db";
 import { toSqlError } from "../db/types";
@@ -39,7 +40,7 @@ export async function createLink(
         input.folderId,
         input.name,
         input.url,
-        input.color ?? "#10b981",
+        input.color ?? DEFAULT_LINK_COLOR,
         input.icon ?? null,
         iconType,
       ],

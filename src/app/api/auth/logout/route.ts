@@ -8,6 +8,6 @@ export const POST = route(async (request: Request) => {
   // Deleting the session row invalidates the token server-side, not just in the browser.
   await logOut(sessionToken(request));
   const response = ok({ signedOut: true });
-  clearSessionCookie(response);
+  clearSessionCookie(response, request);
   return response;
 });
