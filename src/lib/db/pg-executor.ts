@@ -1,6 +1,6 @@
 import { Pool, type PoolClient } from "pg";
 import { MIGRATIONS } from "./schema";
-import { toSqlError, type SqlExecutor } from "./types";
+import { SqlError, toSqlError, type SqlExecutor } from "./types";
 
 function needsSsl(connectionString: string): boolean | { rejectUnauthorized: false } {
   if (/sslmode=disable/i.test(connectionString)) return false;
@@ -17,6 +17,7 @@ export async function createPgExecutor(connectionString: string): Promise<SqlExe
   const pool = new Pool({
     connectionString,
     ssl: needsSsl(connectionString),
+    application_name: "webfold",
     max: Number(process.env.DATABASE_POOL_MAX ?? 5),
     idleTimeoutMillis: 20_000,
     connectionTimeoutMillis: 15_000,
@@ -64,41 +65,76 @@ export async function createPgExecutor(connectionString: string): Promise<SqlExe
 }
 
 async function migrate(executor: SqlExecutor, pool: Pool): Promise<void> {
-  const lockClient = await pool.connect();
   try {
-    // Serialise migrations across concurrent server instances.
-    await lockClient.query("select pg_advisory_lock(918273645)");
-    await executor.query(`
+    await runMigrations(pool);
+  } catch (error) {
+    // A managed database may already hold the schema (provisioned out of band,
+    // or migrated by another release). A migration that cannot run must not
+    // take the whole app down: log it, prove the core tables exist, carry on.
+    console.error("[webfold] migration failed:", describeError(error));
+    await assertSchemaInPlace(executor);
+    console.warn("[webfold] continuing on the schema that is already in place");
+  }
+}
+
+async function runMigrations(pool: Pool): Promise<void> {
+  const client = await pool.connect();
+  try {
+    // Everything runs in ONE transaction, and the lock is transaction-scoped.
+    // Session-level `pg_advisory_lock` is not usable through a transaction-mode
+    // connection pooler (Supabase pooler on :6543, PgBouncer, Supavisor), which
+    // is exactly how the app reaches Postgres in production.
+    await client.query("begin");
+    await client.query("select pg_advisory_xact_lock(918273645)");
+    await client.query(`
       create table if not exists public.app_migrations (
         id text primary key,
         name text not null,
         applied_at timestamptz not null default now()
       )`);
-    const applied = await executor.query<{ id: string }>("select id from public.app_migrations");
-    const done = new Set(applied.map((row) => row.id));
+
+    const applied = await client.query<{ id: string }>("select id from public.app_migrations");
+    const done = new Set(applied.rows.map((row) => row.id));
 
     for (const migration of MIGRATIONS) {
       if (done.has(migration.id)) continue;
-      await lockClient.query("begin");
-      try {
-        await lockClient.query(migration.sql);
-        await lockClient.query("insert into public.app_migrations (id, name) values ($1, $2)", [
-          migration.id,
-          migration.name,
-        ]);
-        await lockClient.query("commit");
-        console.log(`[webfold] applied migration ${migration.id} (${migration.name})`);
-      } catch (error) {
-        await lockClient.query("rollback");
-        throw toSqlError(error);
-      }
+      await client.query(migration.sql);
+      await client.query("insert into public.app_migrations (id, name) values ($1, $2)", [
+        migration.id,
+        migration.name,
+      ]);
+      console.log(`[webfold] applied migration ${migration.id} (${migration.name})`);
     }
-  } finally {
+
+    await client.query("commit");
+  } catch (error) {
     try {
-      await lockClient.query("select pg_advisory_unlock(918273645)");
+      await client.query("rollback");
     } catch {
-      /* ignore */
+      /* connection already gone */
     }
-    lockClient.release();
+    throw error;
+  } finally {
+    client.release();
   }
+}
+
+/** Throws unless the tables the app cannot work without are all present. */
+async function assertSchemaInPlace(executor: SqlExecutor): Promise<void> {
+  const [row] = await executor.query<{ ready: boolean }>(`
+    select to_regclass('public.users') is not null
+       and to_regclass('public.credentials') is not null
+       and to_regclass('public.folders') is not null
+       and to_regclass('public.links') is not null
+       and to_regclass('public.sessions') is not null
+       and to_regclass('public.preferences') is not null as ready`);
+
+  if (!row?.ready) {
+    throw new SqlError("The database schema is missing and could not be created.");
+  }
+}
+
+function describeError(error: unknown): string {
+  const candidate = error as { code?: string; message?: string };
+  return `${candidate?.code ?? "unknown"}: ${candidate?.message ?? String(error)}`;
 }
