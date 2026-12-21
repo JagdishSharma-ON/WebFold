@@ -1,1 +1,284 @@
-# WebFold
+# 🗂️ WebFold
+
+A personal bookmark organiser: one username, one 5-character PIN, and an unlimited tree of colour-coded
+folders and link squares — with a theme and animation style that are entirely yours.
+
+**Stack:** Next.js 15 (App Router) · TypeScript · Tailwind CSS 4 · Supabase Postgres (`pg`) ·
+embedded PGlite for offline/CI · bcrypt PIN hashing · Vitest.
+
+---
+
+## Contents
+
+1. [What it does](#what-it-does)
+2. [Architecture](#architecture)
+3. [Getting started](#getting-started)
+4. [Environment variables](#environment-variables)
+5. [Supabase setup](#supabase-setup)
+6. [Scripts](#scripts)
+7. [Testing](#testing)
+8. [API reference](#api-reference)
+9. [Data model](#data-model)
+10. [Design decisions](#design-decisions)
+11. [Deployment](#deployment)
+12. [Limitations](#limitations)
+
+---
+
+## What it does
+
+**Accounts**
+
+- Sign-up at `/` (username + 5-character PIN + confirmation), log-in at `/login`.
+- Usernames are case-insensitive: `Ana`, `ana` and `ANA` are the same account — normalised to lowercase in
+  the API layer *and* enforced by a `CHECK` constraint in the database.
+- The PIN is hashed with **bcrypt** (cost 10). The `credentials.pin_hash` column has a `CHECK` constraint
+  that only accepts a bcrypt digest, so a plaintext PIN cannot be stored even by a future bug.
+- A wrong username and a wrong PIN return the same generic error and take a comparable amount of time.
+- Sessions live in the database and the browser only holds an opaque `httpOnly` cookie. Logging out
+  deletes the session row, so the old cookie is dead server-side too.
+- Failed log-ins are throttled per username (8 failures in 10 minutes → `429`), because a 5-character
+  PIN is short.
+
+**Workspace** (`/app`)
+
+- A large **“+ Create a new category”** square at the top level, and a **“+ Add a link”** square inside a
+  folder (plus a secondary “New category” square so nesting has no depth limit).
+- Folders nest arbitrarily (`School → Subjects → Mathematics`), each level rendered the same way.
+- Link squares hold a name, colour and icon. Leave the icon on **automatic** and WebFold shows the site
+  favicon, falling back to a resource-type glyph (`📕` for PDF, `📊` for spreadsheets, `🎞️` for video …).
+- Tabs across the top track open folders; a breadcrumb shows the full path. Both are click-navigable.
+- Drag squares to reorder them inside a folder and drag tabs to reorder the strip — both persist.
+- Each square reveals a trash-can (and a pencil) on hover; deletion animates according to your
+  animation style, then commits to the database.
+
+**Profile & settings**
+
+- Profile avatar (top-right) opens a smooth dropdown with **Settings** and **Log out**.
+- Settings: background colour, custom background image (resized in-browser), background blur, border
+  style (matte / glossy / outline / none), border colour + opacity, accent colour, corner radius,
+  folder layout and link layout (grid / compact / list), avatar upload, and animation style:
+  - **Bubbly** – bounce-in on create, pop-out on delete.
+  - **Smooth** *(default)* – slide/fade in, fade out.
+  - **Instant** – no motion at all.
+- Every preference is stored per user and re-applied on any device after a reload.
+
+---
+
+## Architecture
+
+```
+Browser ──► Next.js App Router (server components + client workspace)
+              │
+              ├── src/app/api/**           REST route handlers (Zod-validated, JSON envelope)
+              ├── src/lib/services/**      business logic (auth, folders, links, prefs, tabs)
+              ├── src/lib/auth.ts          bcrypt PINs + DB-backed sessions
+              └── src/lib/db/**            SqlExecutor abstraction
+                     ├── pg-executor.ts        Supabase Postgres via node-postgres  (production)
+                     └── pglite-executor.ts    Postgres compiled to WASM              (tests + offline)
+```
+
+Why one SQL layer instead of two: the app talks to **Postgres directly over a server-side connection**,
+so PostgREST/Row-Level-Security policies never sit between the user and their data. The same SQL runs in
+tests against real Postgres semantics (PGlite), which means constraints, triggers and cascades are
+covered by the suite rather than mocked.
+
+The schema lives in **one place** — `src/lib/db/schema.ts` — and is mirrored to
+`supabase/migrations/0001_init.sql` by `npm run db:sql`. A test fails if the two ever drift.
+
+---
+
+## Getting started
+
+```bash
+git clone https://github.com/JagdishSharma-ON/WebFold.git
+cd WebFold
+npm install
+cp .env.example .env.local     # optional: add DATABASE_URL to use Supabase
+npm run dev                    # http://localhost:3000
+```
+
+Without `DATABASE_URL` the app boots an **embedded PGlite** database in `.data/pglite` and applies the
+real migrations to it, so you can click through every feature immediately. The workspace shows a small
+“local preview database” badge in that mode.
+
+To use Supabase, set `DATABASE_URL` (see below) and restart.
+
+---
+
+## Environment variables
+
+| Variable            | Required | Default        | Purpose                                                                 |
+| ------------------- | -------- | -------------- | ----------------------------------------------------------------------- |
+| `DATABASE_URL`      | prod     | —              | Supabase Postgres URI. Enables the `pg` driver and automatic migrations. |
+| `DATABASE_POOL_MAX` | no       | `5`            | Size of the server-side connection pool.                                |
+| `PGLITE_DIR`        | no       | `.data/pglite` | Where the embedded database stores data (`memory://` for throwaway).     |
+
+`NODE_ENV=production` also switches the session cookie to `Secure`.
+
+There is no `NEXT_PUBLIC_*` secret: the browser never talks to the database directly.
+
+---
+
+## Supabase setup
+
+The project is already provisioned: **`webfold`**, ref `wpkubgdifcljmgtsffue`, region `ap-south-1`, with
+migration `webfold_core_schema` applied.
+
+To point an environment at it:
+
+1. Supabase dashboard → **Project Settings → Database → Connection string → URI**.
+2. Use the pooler host for serverless deployments:
+   `postgresql://postgres.wpkubgdifcljmgtsffue:<password>@aws-0-ap-south-1.pooler.supabase.com:6543/postgres?sslmode=require`
+3. Put it in `.env.local` (or your host's environment settings) as `DATABASE_URL`.
+4. Migrations run automatically on the first query. To run them explicitly:
+   `npm run db:migrate` (or paste `supabase/migrations/0001_init.sql` into the SQL editor).
+
+The tables are protected: Row Level Security is **enabled on every table with no permissive policies**,
+and `anon` / `authenticated` have no grants. Only the application's own Postgres role can read or write,
+and that connection never leaves the server.
+
+---
+
+## Scripts
+
+| Script                | What it does                                                       |
+| --------------------- | ------------------------------------------------------------------ |
+| `npm run dev`         | Dev server on `0.0.0.0:3000` (preview-friendly).                   |
+| `npm run build`       | Production build.                                                  |
+| `npm start`           | Serve the production build.                                        |
+| `npm test`            | Full Vitest suite (69 tests).                                      |
+| `npm run test:watch`  | Watch mode.                                                        |
+| `npm run typecheck`   | `tsc --noEmit`.                                                    |
+| `npm run db:sql`      | Regenerate `supabase/migrations/0001_init.sql` from the TS schema.  |
+| `npm run db:migrate`  | Apply pending migrations to `DATABASE_URL`.                        |
+
+---
+
+## Testing
+
+```bash
+npm test
+```
+
+69 tests, no network or Supabase credentials required — each test file boots its own in-memory Postgres
+(PGlite) with the production migrations applied, then exercises the real route handlers.
+
+| File                     | Covers                                                                                                       |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| `tests/auth.test.ts`     | Sign-up, hashed PIN storage, case-insensitive usernames, duplicate names, PIN length (4/6/space), generic credential errors, wrong PIN vs unknown user, throttling, session persistence, log-out invalidation, forged/expired tokens, CSRF origin check. |
+| `tests/folders.test.ts`  | 3-level nesting, per-level `sort_order`, duplicate names, unknown parent, self/descendant moves, rename/recolour, cascade delete of subtree + links + tabs, cross-user isolation, auth required. |
+| `tests/links.test.ts`    | CRUD, `https://` normalisation, emoji icons, unsafe URL rejection, foreign folders, append order, favicon/resource-type inference. |
+| `tests/reorder.test.ts`  | Folder order, sibling-only reordering, link order, tab reorder + close, foreign-id rejection.                  |
+| `tests/preferences.test.ts` | Defaults, full theme/layout/animation persistence, invalid values, clearing the background image, per-user isolation, avatar upload. |
+| `tests/schema.test.ts`   | Migration file ↔ TS schema sync, table inventory, plaintext-PIN rejection, lowercase username enforcement, cascade delete, cycle guard, cross-user parent rejection. |
+| `tests/validation.test.ts` | Username normalisation, PIN rules, URL schemes, payload defaults.                                          |
+
+---
+
+## API reference
+
+All endpoints return `200/201 { "data": … }` or an error envelope with a matching HTTP status:
+
+```json
+{ "error": { "code": "VALIDATION_ERROR", "message": "Please fix the highlighted fields.",
+             "fields": { "pin": "PIN must be exactly 5 characters." } } }
+```
+
+Codes: `VALIDATION_ERROR` (422), `INVALID_CREDENTIALS` (401), `USERNAME_TAKEN` (409), `UNAUTHORIZED`
+(401), `FORBIDDEN` (403), `NOT_FOUND` (404), `CONFLICT` (409), `RATE_LIMITED` (429),
+`PAYLOAD_TOO_LARGE` (413), `DATABASE_UNAVAILABLE` (503), `INTERNAL_ERROR` (500).
+
+| Method | Path                  | Body / notes                                                        |
+| ------ | --------------------- | ------------------------------------------------------------------- |
+| POST   | `/api/auth/signup`    | `{ username, pin, confirmPin? }` → sets the session cookie          |
+| POST   | `/api/auth/login`     | `{ username, pin }` → sets the session cookie                       |
+| POST   | `/api/auth/logout`    | Deletes the session row and clears the cookie                       |
+| GET    | `/api/auth/session`   | `{ user, preferences, storage }`                                    |
+| GET    | `/api/workspace`      | `{ user, preferences, folders, links, tabs, storage }`               |
+| POST   | `/api/folders`        | `{ name, parentId?, color?, icon? }`                                |
+| PATCH  | `/api/folders/:id`    | `{ name?, color?, icon?, parentId? }`                               |
+| DELETE | `/api/folders/:id`    | Cascades to the whole subtree                                        |
+| POST   | `/api/links`          | `{ folderId, name, url, color?, icon?, iconType? }`                 |
+| PATCH  | `/api/links/:id`      | `{ name?, url?, color?, icon?, iconType? }`                         |
+| DELETE | `/api/links/:id`      | —                                                                   |
+| PATCH  | `/api/reorder`        | `{ type: "folders" \| "links" \| "tabs", parentId?, ids: [] }`       |
+| GET    | `/api/preferences`    | Current theme                                                       |
+| PATCH  | `/api/preferences`    | Any subset of the theme (auto-saved while you drag sliders)         |
+| PATCH  | `/api/profile`        | `{ avatarUrl: dataUrl \| null }`                                    |
+| GET    | `/api/tabs`           | Open folder tabs                                                    |
+| POST   | `/api/tabs`           | `{ folderId }` — open/add a tab                                     |
+| PATCH  | `/api/tabs`           | `{ ids: [] }` — reorder                                             |
+| DELETE | `/api/tabs`           | `{ folderId }` — close                                              |
+| GET    | `/api/health`         | `{ status, database, latencyMs, serverTime }`                       |
+
+State-changing requests are checked against the `Origin` header (CSRF) in addition to `SameSite=Lax`
+cookies. Every payload is validated twice: in the form with the same Zod schema, and again in the route
+handler.
+
+---
+
+## Data model
+
+Full details in [`docs/SCHEMA.md`](docs/SCHEMA.md).
+
+```
+users ──1:1── credentials           (pin_hash, bcrypt)
+      ──1:1── preferences           (theme + animation per user)
+      ──1:N── folders ──self-loop── folders   (parent_id, sort_order)
+      │            └──1:N── links            (color, icon, icon_type, sort_order)
+      ──1:N── sessions              (token_hash, expires_at)
+      ──1:N── open_tabs ───────────────────► folders
+      ──1:N── login_attempts        (throttling)
+```
+
+Ordering for drag-and-drop is a plain `sort_order` integer per level (`folders` among siblings of the
+same `parent_id`, `links` among the same `folder_id`), rewritten in a single `UPDATE … FROM unnest(...)`
+statement when something is dropped.
+
+---
+
+## Design decisions
+
+- **Custom auth on top of Supabase, not Supabase Auth.** The product is username + 5-character PIN; no
+  email, no password reset. Supabase Auth is built around email/phone identities, so WebFold stores
+  accounts in `public.users` + `public.credentials` (bcrypt) and keeps its own session table. The data
+  still lives entirely in Supabase Postgres.
+- **Server-side sessions.** An opaque 32-byte token in an `httpOnly`, `SameSite=Lax` cookie; only its
+  SHA-256 hash is stored in `sessions`. Log out deletes the row — invalidation is instant and testable.
+- **Direct Postgres, locked-down API surface.** No PostgREST exposure of user tables; RLS is on with no
+  policies, grants revoked, and the browser never holds database credentials.
+- **Images live in Postgres** (avatar ≤ 320 px, background ≤ 1600 px, re-encoded to JPEG in the browser
+  and capped at ~3 MB) so themes follow the user to any device without an extra bucket or signed URLs.
+- **PGlite for tests.** Real Postgres semantics (constraints, triggers, recursive cascades) with zero
+  infrastructure, which is why the suite can assert things like “plaintext PIN is rejected by the
+  database” rather than trusting application code.
+
+---
+
+## Deployment
+
+**Vercel (or any Node host)**
+
+1. Import the repository and set `DATABASE_URL` (pooler URI) in the project's environment variables.
+2. Build command `npm run build`, output: Next.js default.
+3. Deploy. Migrations apply on the first request; `npm run db:migrate` can be wired into CI instead.
+
+**Supabase**
+
+Nothing else to enable — the schema is already applied. If you fork this and use your own project, run
+`npm run db:sql` then paste `supabase/migrations/0001_init.sql` into the SQL editor, or set
+`DATABASE_URL` and run `npm run db:migrate`.
+
+---
+
+## Limitations
+
+- **No PIN recovery.** There is no email on file, so a forgotten PIN means a new account. This is called
+  out in the UI at sign-up.
+- A 5-character PIN is inherently low entropy; it is mitigated with bcrypt, per-username throttling and
+  generic errors, but it is a convenience credential, not a high-security one.
+- Background images are capped (≈3 MB after compression) because they are stored as data URLs in
+  Postgres. Swap in Supabase Storage if you need larger files.
+- Reordering uses native HTML5 drag-and-drop (with keyboard-accessible open/delete); touch devices can
+  open and delete but not yet long-press-drag.

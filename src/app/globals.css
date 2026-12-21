@@ -1,0 +1,457 @@
+@import "tailwindcss";
+
+/* -------------------------------------------------------------------------- */
+/* Design tokens                                                              */
+/* -------------------------------------------------------------------------- */
+:root {
+  --wf-bg: #0b1020;
+  --wf-radius: 20px;
+  --wf-accent: #8b5cf6;
+  --wf-border: rgba(255, 255, 255, 0.18);
+  --wf-text: #eef1ff;
+  --wf-text-muted: rgba(238, 241, 255, 0.62);
+  --wf-surface: rgba(255, 255, 255, 0.07);
+  --wf-surface-strong: rgba(255, 255, 255, 0.12);
+  --wf-shadow: 0 18px 40px -18px rgba(0, 0, 0, 0.75);
+  --wf-enter-duration: 260ms;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--wf-bg);
+  color: var(--wf-text);
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial,
+    "Apple Color Emoji", "Segoe UI Emoji", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--wf-accent) 55%, transparent);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--wf-accent) 80%, white 20%);
+  outline-offset: 2px;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Background layers (colour + user image + blur)                              */
+/* -------------------------------------------------------------------------- */
+.wf-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  background: var(--wf-bg);
+}
+
+.wf-backdrop__image {
+  position: absolute;
+  /* Slightly oversized so the blur never reveals an edge. */
+  inset: -40px;
+  background-size: cover;
+  background-position: center;
+  transform: scale(1.02);
+  transition: filter 220ms ease;
+}
+
+.wf-backdrop__glow {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(60% 50% at 12% 0%, color-mix(in srgb, var(--wf-accent) 32%, transparent), transparent 70%),
+    radial-gradient(50% 45% at 92% 8%, rgba(56, 189, 248, 0.22), transparent 72%);
+  opacity: 0.85;
+  pointer-events: none;
+}
+
+.wf-backdrop__scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(4, 6, 16, 0.18), rgba(4, 6, 16, 0.55));
+  pointer-events: none;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Theming for surfaces                                                        */
+/* -------------------------------------------------------------------------- */
+[data-border="matte"] .wf-surface {
+  border: 1px solid var(--wf-border);
+}
+
+[data-border="glossy"] .wf-surface {
+  border: 1px solid color-mix(in srgb, var(--wf-border) 70%, white 30%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    var(--wf-shadow);
+}
+
+[data-border="outline"] .wf-surface {
+  border: 1.5px solid color-mix(in srgb, var(--wf-border) 85%, white 15%);
+  background: transparent;
+}
+
+[data-border="none"] .wf-surface {
+  border: 1px solid transparent;
+}
+
+.wf-surface {
+  border-radius: var(--wf-radius);
+  background: var(--wf-surface);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+}
+
+.wf-glass {
+  border-radius: calc(var(--wf-radius) * 0.85);
+  background: color-mix(in srgb, var(--wf-bg) 62%, rgba(10, 14, 28, 0.72));
+  border: 1px solid color-mix(in srgb, var(--wf-border) 60%, transparent);
+  backdrop-filter: blur(22px) saturate(150%);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  box-shadow: var(--wf-shadow);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Animations: bubbly | smooth | instant                                       */
+/* -------------------------------------------------------------------------- */
+@keyframes wf-bounce-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.55) translateY(8px);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(1.07) translateY(-2px);
+  }
+  75% {
+    transform: scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes wf-pop-out {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  35% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.45);
+  }
+}
+
+@keyframes wf-slide-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes wf-fade-out {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+@keyframes wf-dropdown-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes wf-modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.wf-enter {
+  animation: wf-slide-in var(--wf-enter-duration) ease both;
+}
+[data-anim="bubbly"] .wf-enter {
+  animation: wf-bounce-in 460ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  --wf-enter-duration: 460ms;
+}
+[data-anim="instant"] .wf-enter {
+  animation: none;
+}
+
+.wf-exit {
+  animation: wf-fade-out 170ms ease-in forwards;
+  pointer-events: none;
+}
+[data-anim="bubbly"] .wf-exit {
+  animation: wf-pop-out 240ms cubic-bezier(0.4, 0, 0.7, 0.4) forwards;
+}
+[data-anim="instant"] .wf-exit {
+  animation: none;
+  opacity: 0;
+}
+
+.wf-dropdown {
+  animation: wf-dropdown-in 160ms ease-out both;
+}
+[data-anim="bubbly"] .wf-dropdown {
+  animation: wf-bounce-in 320ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+[data-anim="instant"] .wf-dropdown {
+  animation: none;
+}
+
+.wf-modal {
+  animation: wf-modal-in 200ms ease-out both;
+}
+[data-anim="bubbly"] .wf-modal {
+  animation: wf-bounce-in 380ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+[data-anim="instant"] .wf-modal {
+  animation: none;
+}
+
+/* Springy hover feedback, unless the user picked Instant. */
+.wf-interactive {
+  transition:
+    transform 180ms cubic-bezier(0.34, 1.4, 0.64, 1),
+    box-shadow 180ms ease,
+    border-color 180ms ease,
+    background-color 180ms ease;
+}
+
+[data-anim="instant"] .wf-interactive {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wf-enter,
+  .wf-exit,
+  .wf-dropdown,
+  .wf-modal,
+  .wf-interactive {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Tiles                                                                      */
+/* -------------------------------------------------------------------------- */
+.wf-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.85rem;
+  text-align: center;
+  cursor: pointer;
+  aspect-ratio: 1 / 1;
+  min-height: 0;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.wf-tile::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.22), transparent 55%);
+  opacity: 0.55;
+  pointer-events: none;
+  z-index: -1;
+}
+
+.wf-tile:hover {
+  transform: translateY(-3px) scale(1.015);
+}
+
+.wf-tile--compact .wf-tile__glyph {
+  font-size: 1.35rem;
+}
+
+.wf-tile--compact .wf-tile__label {
+  font-size: 0.72rem;
+}
+
+.wf-tile--list {
+  aspect-ratio: auto;
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: 0.85rem;
+  padding: 0.7rem 0.9rem;
+  text-align: left;
+}
+
+.wf-tile--list .wf-tile__glyph {
+  font-size: 1.4rem;
+}
+
+.wf-tile__glyph {
+  font-size: 2rem;
+  line-height: 1;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.35));
+  display: grid;
+  place-items: center;
+}
+
+.wf-tile__label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 1.25;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  word-break: break-word;
+}
+
+.wf-tile__delete {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  height: 26px;
+  width: 26px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(9, 12, 24, 0.72);
+  color: #fecdd3;
+  opacity: 0;
+  transform: scale(0.85);
+  transition:
+    opacity 150ms ease,
+    transform 150ms ease,
+    background-color 150ms ease;
+}
+
+.wf-tile:hover .wf-tile__delete,
+.wf-tile:focus-within .wf-tile__delete {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.wf-tile__delete:hover {
+  background: #e11d48;
+  color: white;
+}
+
+.wf-tile--drag-over {
+  outline: 2px dashed color-mix(in srgb, var(--wf-accent) 85%, white 15%);
+  outline-offset: 3px;
+}
+
+.wf-tile--dragging {
+  opacity: 0.45;
+  transform: scale(0.97);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Forms                                                                      */
+/* -------------------------------------------------------------------------- */
+.wf-input {
+  width: 100%;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(8, 11, 22, 0.55);
+  padding: 0.65rem 0.8rem;
+  font-size: 0.9rem;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.wf-input::placeholder {
+  color: rgba(238, 241, 255, 0.4);
+}
+
+.wf-input:focus {
+  outline: none;
+  border-color: color-mix(in srgb, var(--wf-accent) 70%, white 30%);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--wf-accent) 24%, transparent);
+}
+
+.wf-input[aria-invalid="true"] {
+  border-color: #fb7185;
+}
+
+.wf-label {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--wf-text-muted);
+  margin-bottom: 0.35rem;
+}
+
+.wf-pin-input {
+  letter-spacing: 0.55em;
+  text-align: center;
+  font-size: 1.35rem;
+  font-weight: 700;
+  text-indent: 0.55em;
+  font-variant-ligatures: none;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Scrollbars                                                                 */
+/* -------------------------------------------------------------------------- */
+.wf-scroll-x {
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
+}
+
+.wf-scroll-x::-webkit-scrollbar {
+  height: 6px;
+}
+
+.wf-scroll-x::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.22);
+  border-radius: 999px;
+}
