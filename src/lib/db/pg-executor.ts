@@ -1,22 +1,17 @@
 import { Pool, type PoolClient } from "pg";
 import { MIGRATIONS } from "./schema";
+import { describeSsl, resolveSsl } from "./ssl";
 import { SqlError, toSqlError, type SqlExecutor } from "./types";
 
-function needsSsl(connectionString: string): boolean | { rejectUnauthorized: false } {
-  if (/sslmode=disable/i.test(connectionString)) return false;
-  if (/sslmode=/i.test(connectionString)) return true; // let pg parse the mode itself
-  try {
-    const host = new URL(connectionString).hostname;
-    return /localhost|127\.0\.0\.1/.test(host) ? false : { rejectUnauthorized: false };
-  } catch {
-    return { rejectUnauthorized: false };
-  }
-}
+export async function createPgExecutor(rawConnectionString: string): Promise<SqlExecutor> {
+  // The mode is stripped from the URL and applied explicitly: `pg` lets the
+  // connection string override the `ssl` option, and `sslmode=require` would
+  // otherwise mean `verify-full` and reject Supabase's pooler certificate chain.
+  const { connectionString, ssl } = resolveSsl(rawConnectionString);
 
-export async function createPgExecutor(connectionString: string): Promise<SqlExecutor> {
   const pool = new Pool({
     connectionString,
-    ssl: needsSsl(connectionString),
+    ssl,
     application_name: "webfold",
     max: Number(process.env.DATABASE_POOL_MAX ?? 5),
     idleTimeoutMillis: 20_000,
@@ -27,6 +22,8 @@ export async function createPgExecutor(connectionString: string): Promise<SqlExe
   pool.on("error", (error) => {
     console.error("[webfold] postgres pool error", error.message);
   });
+
+  console.log(`[webfold] postgres pool ready (tls: ${describeSsl(ssl)})`);
 
   const toExecutor = (client?: PoolClient): SqlExecutor => ({
     async query<T>(sql: string, params: unknown[] = []): Promise<T[]> {
