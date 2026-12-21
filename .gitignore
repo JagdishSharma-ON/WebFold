@@ -1,0 +1,21 @@
+node_modules
+.next
+out
+build
+dist
+coverage
+next-env.d.ts
+*.tsbuildinfo
+
+# Local env
+.env
+.env.local
+.env*.local
+
+# Local PGlite data directory (offline/demo database)
+.data
+.vercel
+
+# Misc
+.DS_Store
+npm-debug.log*
