@@ -178,6 +178,35 @@ describe("session cookie policy", () => {
   });
 });
 
+describe("sandboxed frames (opaque origin)", () => {
+  it("accepts a sign-in posted with Origin: null and no cookie", async () => {
+    // A sandboxed iframe reports its origin as the literal string "null".
+    const { POST } = await import("@/app/api/auth/signup/route");
+    const result = await call(POST, {
+      method: "POST",
+      body: { username: "opaque", pin: "abc12" },
+      headers: { origin: "null" },
+    });
+
+    expect(result.status).toBe(201);
+    expect(typeof result.body.data.token).toBe("string");
+  });
+
+  it("still refuses Origin: null when a session cookie rides along", async () => {
+    // Cookie + foreign origin on a state-changing request is CSRF: blocked.
+    const { token } = await signUpUser("csrftarget", "abc12");
+    const folders = await import("@/app/api/folders/route");
+    const result = await call(folders.POST, {
+      method: "POST",
+      token: token!,
+      body: { name: "Sneaky" },
+      headers: { origin: "null" },
+    });
+
+    expect(result.status).toBe(403);
+  });
+});
+
 describe("bearer sessions (embedded frames that block cookies)", () => {
   it("returns the session token in the response body", async () => {
     const result = await signUpUser("embedded", "abc12");

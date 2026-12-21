@@ -123,23 +123,32 @@ To use Supabase, set `DATABASE_URL` (see below) and restart.
 
 ### Session transport
 
-The token is delivered three ways so that a normal browser, a server-rendered page and an embedded
-third-party frame all work with the same server-side checks:
+The token is delivered four ways so that a normal browser, a server-rendered page, an embedded
+third-party frame and a fully sandboxed frame all work with the same server-side checks:
 
-1. **Cookie** — `wf_session`, `httpOnly`, 30 days. Over HTTPS the cookie becomes `SameSite=None; Secure`
+1. **URL fragment, once** — after sign-in the browser is sent to `/app#t=<token>`. A fragment is never
+   sent to the server, never appears in a `Referer`, and needs no cookie jar or storage, which is the
+   only hand-off that works in a sandboxed iframe (opaque origin: cookies dropped, `localStorage`
+   throws). `WorkspaceBoot` adopts the token and immediately removes it with `history.replaceState`.
+2. **Cookie** — `wf_session`, `httpOnly`, 30 days. Over HTTPS the cookie becomes `SameSite=None; Secure`
    (detected from `x-forwarded-proto`), which is what an app inside an iframe needs; over plain HTTP it
    stays `SameSite=Lax`, because `None` is only legal with `Secure`.
-2. **Bearer header** — sign-in responses also return the opaque token, which the client keeps in
-   `localStorage` and sends as `Authorization: Bearer …`. Browsers that block third-party cookies
-   entirely (Safari ITP, Brave, hardened Chrome) would otherwise loop between `/login` and `/app`.
-3. **Server render** — `/app` renders the workspace directly when the cookie is present. Without a
-   cookie it renders `WorkspaceBoot`, which tries the bearer token and redirects to `/login` if that is
-   gone too.
+3. **Bearer header + memory** — sign-in responses also return the token; the client keeps it in a module
+   variable and mirrors it into `localStorage` when storage is available, then sends
+   `Authorization: Bearer …` on every API call.
+4. **Server render** — `/app` renders the workspace directly when the cookie is present. Without a
+   cookie it renders `WorkspaceBoot`, which tries the fragment, then memory/storage, and only redirects
+   to `/login` when it has nothing.
 
-Both paths hit the same `requireSession()`, so a revoked session fails everywhere at once. The trade-off
-is explicit: the mirror copy in `localStorage` is readable by injected script, which is why the app ships
-no third-party scripts, renders all user text through React (never `innerHTML`), and keeps the token
-opaque and short-lived on the server.
+All paths hit the same `requireSession()`, so a revoked session fails everywhere at once.
+
+CSRF is enforced by `assertSameOrigin()`: a mismatched `Origin` is refused. `Origin: null` (a sandboxed
+frame) is allowed *only* when the request carries no session cookie — a null origin plus an ambient
+cookie is exactly the CSRF shape that must fail, while a bearer token cannot be forged cross-origin.
+
+The trade-off is explicit: the `localStorage` mirror is readable by injected script, which is why the app
+ships no third-party scripts, renders all user text through React (never `innerHTML`), and keeps the
+token opaque and revocable on the server.
 
 There is no `NEXT_PUBLIC_*` secret: the browser never talks to the database directly.
 
@@ -173,7 +182,7 @@ and that connection never leaves the server.
 | `npm run dev`         | Dev server on `0.0.0.0:3000` (preview-friendly).                   |
 | `npm run build`       | Production build.                                                  |
 | `npm start`           | Serve the production build.                                        |
-| `npm test`            | Full Vitest suite (77 tests).                                      |
+| `npm test`            | Full Vitest suite (84 tests).                                      |
 | `npm run test:watch`  | Watch mode.                                                        |
 | `npm run typecheck`   | `tsc --noEmit`.                                                    |
 | `npm run db:sql`      | Regenerate `supabase/migrations/*.sql` from the TS schema.          |
@@ -187,12 +196,13 @@ and that connection never leaves the server.
 npm test
 ```
 
-77 tests, no network or Supabase credentials required — each test file boots its own in-memory Postgres
+84 tests, no network or Supabase credentials required — each test file boots its own in-memory Postgres
 (PGlite) with the production migrations applied, then exercises the real route handlers.
 
 | File                     | Covers                                                                                                       |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------ |
-| `tests/auth.test.ts`     | Sign-up, hashed PIN storage, case-insensitive usernames, duplicate names, PIN length (4/6/space), generic credential errors, wrong PIN vs unknown user, throttling, session persistence, log-out invalidation, forged/expired tokens, CSRF origin check, cookie attributes over HTTP vs HTTPS, bearer-token sessions for cookie-blocked frames. |
+| `tests/auth.test.ts`     | Sign-up, hashed PIN storage, case-insensitive usernames, duplicate names, PIN length (4/6/space), generic credential errors, wrong PIN vs unknown user, throttling, session persistence, log-out invalidation, forged/expired tokens, CSRF origin check, cookie attributes over HTTP vs HTTPS, bearer-token sessions for cookie-blocked frames, `Origin: null` handling for sandboxed frames. |
+| `tests/client-session.test.ts` | Fragment token parsing/validation, fragment stripping, storage-blocked fallbacks, post-sign-in URL. |
 | `tests/folders.test.ts`  | 3-level nesting, per-level `sort_order`, duplicate names, unknown parent, self/descendant moves, rename/recolour, cascade delete of subtree + links + tabs, cross-user isolation, auth required. |
 | `tests/links.test.ts`    | CRUD, `https://` normalisation, emoji icons, unsafe URL rejection, foreign folders, append order, favicon/resource-type inference. |
 | `tests/reorder.test.ts`  | Folder order, sibling-only reordering, link order, tab reorder + close, foreign-id rejection.                  |
@@ -304,7 +314,7 @@ Three findings from the initial dependency set were real and are fixed:
 | [GHSA-82fw-gwwq-j7x9](https://github.com/advisories/GHSA-82fw-gwwq-j7x9), [GHSA-qxg6-89mg-rqv8](https://github.com/advisories/GHSA-qxg6-89mg-rqv8) — `@vitest/mocker` path traversal / code injection | moderate | `vitest@3.2.4` | same upgrade (`@vitest/mocker@4.1.12`) |
 
 Both are dev/build-time dependencies, not shipped to the browser, but they run attacker-reachable code paths
-on developer machines and CI, so they are pinned shut. Every change was re-verified: 77/77 tests, clean
+on developer machines and CI, so they are pinned shut. Every change was re-verified: 84/84 tests, clean
 `next build`, and the compiled stylesheet still contains the design tokens (`.wf-tile`, `--wf-radius`,
 `wf-bounce-in`, …) — i.e. the overridden postcss did not disturb Next's CSS pipeline.
 

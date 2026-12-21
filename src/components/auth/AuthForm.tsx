@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useId, useState } from "react";
 import { ApiClientError, apiFetch } from "@/lib/api-client";
-import { storeToken } from "@/lib/client-session";
+import { storeToken, workspaceUrlWithToken } from "@/lib/client-session";
 import { logInSchema, signUpSchema } from "@/lib/validation";
 
 type Mode = "signup" | "login";
@@ -51,10 +51,10 @@ export function AuthForm({ mode }: { mode: Mode }) {
       // Mirror the token: cookies are the primary credential, but an embedded
       // preview frame may not receive them at all.
       storeToken(result?.token);
-      // A full document load guarantees the new session cookie is sent with the
-      // very next request (an in-app router push can race the Set-Cookie when
-      // the app is embedded in a frame).
-      window.location.replace("/app");
+      // A full document load guarantees the new cookie is sent with the next
+      // request. The token also rides along in the fragment, because a
+      // sandboxed frame can refuse cookies *and* storage entirely.
+      window.location.replace(workspaceUrlWithToken(result?.token));
     } catch (error) {
       if (error instanceof ApiClientError) {
         setFieldErrors(error.fields ?? {});

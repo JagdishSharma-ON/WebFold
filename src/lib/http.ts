@@ -147,6 +147,15 @@ export async function requireSession(request: Request): Promise<AuthContext> {
 export function assertSameOrigin(request: Request): void {
   const origin = request.headers.get("origin");
   if (!origin) return;
+
+  // A sandboxed frame has an opaque origin, so the browser sends the literal
+  // string "null". Without a cookie there is no ambient credential to abuse,
+  // so the request is safe (bearer tokens cannot be forged cross-origin).
+  // With a cookie it is a textbook CSRF attempt and is refused.
+  if (origin === "null") {
+    if (!readCookie(request, SESSION_COOKIE)) return;
+    throw new ApiError("FORBIDDEN", "Cross-site requests are not allowed.");
+  }
   const host = request.headers.get("host") ?? new URL(request.url).host;
   if (!host) return;
   try {

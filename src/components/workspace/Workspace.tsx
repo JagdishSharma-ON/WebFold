@@ -2,7 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiClientError, apiFetch } from "@/lib/api-client";
-import { clearStoredToken } from "@/lib/client-session";
+import {
+  clearStoredToken,
+  readTokenFromLocation,
+  storeToken,
+  stripTokenFromLocation,
+} from "@/lib/client-session";
 import { LogoMark, Wordmark } from "@/components/ui/Logo";
 import { themeStyle, gridTemplate } from "@/lib/theme";
 import type { Folder, LinkItem, Preferences, PublicUser, Tab, WorkspacePayload } from "@/lib/models";
@@ -33,6 +38,15 @@ const byOrder = (a: { sortOrder: number; createdAt: string }, b: { sortOrder: nu
   a.sortOrder - b.sortOrder || a.createdAt.localeCompare(b.createdAt);
 
 export function Workspace({ initial }: { initial: WorkspacePayload }) {
+  // If the cookie path server-rendered this page, a token fragment may still be
+  // in the URL from the sign-in hop: keep it (it doubles as the fallback
+  // credential) and remove it from the address bar.
+  useEffect(() => {
+    const fromFragment = readTokenFromLocation();
+    if (fromFragment) storeToken(fromFragment);
+    stripTokenFromLocation();
+  }, []);
+
   const [user, setUser] = useState<PublicUser>(initial.user);
   const [preferences, setPreferences] = useState<Preferences>(initial.preferences);
   const [folders, setFolders] = useState<Folder[]>(initial.folders);

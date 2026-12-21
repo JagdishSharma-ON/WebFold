@@ -3,7 +3,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { Workspace } from "@/components/workspace/Workspace";
 import { ApiClientError, apiFetch } from "@/lib/api-client";
-import { clearStoredToken, readStoredToken } from "@/lib/client-session";
+import {
+  clearStoredToken,
+  readStoredToken,
+  readTokenFromLocation,
+  storeToken,
+  stripTokenFromLocation,
+} from "@/lib/client-session";
 import type { WorkspacePayload } from "@/lib/models";
 
 /**
@@ -19,6 +25,11 @@ export function WorkspaceBoot() {
 
   const load = useCallback(async () => {
     setError(null);
+    // A token handed over in the fragment is adopted first, then removed.
+    const fromFragment = readTokenFromLocation();
+    if (fromFragment) storeToken(fromFragment);
+    stripTokenFromLocation();
+
     if (!readStoredToken()) {
       window.location.replace("/login");
       return;
