@@ -70,6 +70,21 @@ export async function updateFolder(
         fields: { parentId: "Pick a different parent folder." },
       });
     }
+    // Refuse to move a folder underneath one of its own descendants.
+    const descendants = await query<{ id: string }>(
+      `with recursive subtree as (
+         select id from public.folders where id = $1 and user_id = $2
+         union all
+         select f.id from public.folders f join subtree s on f.parent_id = s.id
+       )
+       select id from subtree where id <> $1`,
+      [folderId, userId],
+    );
+    if (descendants.some((row) => row.id === input.parentId)) {
+      throw new ApiError("VALIDATION_ERROR", "A folder cannot be moved inside itself.", {
+        fields: { parentId: "Pick a different parent folder." },
+      });
+    }
   }
 
   const sets: string[] = [];

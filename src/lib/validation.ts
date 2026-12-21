@@ -69,11 +69,16 @@ export const dataUrlSchema = z
 /* Auth                                                                        */
 /* -------------------------------------------------------------------------- */
 
-export const signUpSchema = z.object({
-  username: usernameSchema,
-  pin: pinSchema,
-  confirmPin: pinSchema.optional(),
-});
+export const signUpSchema = z
+  .object({
+    username: usernameSchema,
+    pin: pinSchema,
+    confirmPin: pinSchema.optional(),
+  })
+  .refine((value) => !value.confirmPin || value.confirmPin === value.pin, {
+    message: "PINs do not match.",
+    path: ["confirmPin"],
+  });
 
 export const logInSchema = z.object({
   username: usernameSchema,

@@ -38,6 +38,13 @@ async function initDb(): Promise<DbHandle> {
 
   const { createPgliteExecutor } = await import("./pglite-executor");
   const dataDir = process.env.PGLITE_DIR?.trim() || ".data/pglite";
+
+  if (dataDir !== "memory://") {
+    // PGlite only creates its own directory one level deep — make the parents.
+    const { mkdir } = await import("node:fs/promises");
+    await mkdir(dataDir, { recursive: true });
+  }
+
   return { executor: await createPgliteExecutor(dataDir), mode: "embedded" };
 }
 

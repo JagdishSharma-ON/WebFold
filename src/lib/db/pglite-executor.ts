@@ -37,34 +37,45 @@ export async function createPgliteExecutor(dataDir = "memory://"): Promise<SqlEx
       try {
         return await db.transaction((inner) => fn(toExecutor(inner)));
       } catch (error) {
-        throw toSqlError(error);
+        // Re-throw untouched: services may abort a transaction with an ApiError.
+        throw error;
       }
     },
   });
 
   const executor = toExecutor();
-  await migrate(executor);
+  await migrate(executor, db);
   return executor;
 }
 
-async function migrate(executor: SqlExecutor): Promise<void> {
-  await executor.query(`
+/**
+ * PGlite talks the extended query protocol for `query()` (one statement, optional
+ * parameters), so migration scripts — which are multi-statement — go through
+ * `exec()` inside an explicit transaction.
+ */
+async function migrate(executor: SqlExecutor, db: PgliteLike): Promise<void> {
+  await db.exec(`
     create table if not exists public.app_migrations (
       id text primary key,
       name text not null,
       applied_at timestamptz not null default now()
     )`);
+
   const applied = await executor.query<{ id: string }>("select id from public.app_migrations");
   const done = new Set(applied.map((row) => row.id));
 
   for (const migration of MIGRATIONS) {
     if (done.has(migration.id)) continue;
-    await executor.transaction(async (tx) => {
-      await tx.query(migration.sql);
-      await tx.query("insert into public.app_migrations (id, name) values ($1, $2)", [
-        migration.id,
-        migration.name,
-      ]);
-    });
+    await db.exec("begin");
+    try {
+      await db.exec(migration.sql);
+      await db.exec(
+        `insert into public.app_migrations (id, name) values ('${migration.id.replace(/'/g, "''")}', '${migration.name.replace(/'/g, "''")}')`,
+      );
+      await db.exec("commit");
+    } catch (error) {
+      await db.exec("rollback");
+      throw toSqlError(error);
+    }
   }
 }

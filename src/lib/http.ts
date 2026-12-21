@@ -107,7 +107,7 @@ export async function requireSession(request: Request): Promise<AuthContext> {
 export function assertSameOrigin(request: Request): void {
   const origin = request.headers.get("origin");
   if (!origin) return;
-  const host = request.headers.get("host");
+  const host = request.headers.get("host") ?? new URL(request.url).host;
   if (!host) return;
   try {
     const originHost = new URL(origin).host;

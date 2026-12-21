@@ -51,7 +51,7 @@ export async function createPgExecutor(connectionString: string): Promise<SqlExe
         } catch {
           /* connection already gone */
         }
-        throw toSqlError(error);
+        throw error; // keep ApiError/404s intact
       } finally {
         conn.release();
       }

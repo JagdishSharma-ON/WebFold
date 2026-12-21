@@ -17,7 +17,7 @@ const init = String.raw`
 -- WebFold core schema
 -- ---------------------------------------------------------------------------
 
--- Supabase exposes the `public` schema through PostgREST. WebFold never uses
+-- Supabase exposes the public schema through PostgREST. WebFold never uses
 -- PostgREST: every query runs server-side over a Postgres connection owned by
 -- the application, so the tables below are locked down for API roles and Row
 -- Level Security is enabled with no permissive policies.
