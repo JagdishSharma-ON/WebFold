@@ -31,6 +31,15 @@
     "tailwindcss": "4.3.5",
     "tsx": "4.20.6",
     "typescript": "5.9.3",
-    "vitest": "3.2.4"
+    "vitest": "4.1.12"
+  },
+  "overrides": {
+    "next": {
+      "postcss": "^8.5.35"
+    }
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "npm": ">=11.0.0"
   }
 }
