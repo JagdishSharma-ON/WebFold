@@ -14,6 +14,10 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      # npm 10.9.x (bundled with setup-node) crashes resolving vitest 4's
+      # optional peer set: "Cannot read properties of null (reading 'edgesOut')".
+      - name: Use npm 11
+        run: npm install -g npm@11
       - run: npm ci
       - run: npm audit --audit-level=high
       - run: npm run build
