@@ -256,6 +256,33 @@ statement when something is dropped.
 
 ---
 
+## Security & dependency hygiene
+
+`npm audit` reports **0 vulnerabilities**.
+
+Three findings from the initial dependency set were real and are fixed:
+
+| Advisory | Severity | Where it came from | Fix |
+| --- | --- | --- | --- |
+| [GHSA-qx2v-qp2m-jg93](https://github.com/advisories/GHSA-qx2v-qp2m-jg93) + 3 related postcss advisories (XSS via `</style>`, arbitrary file read via `sourceMappingURL`) | high | `next@15.5.31` pins `postcss@8.4.31` internally | npm `overrides` lift Next's postcss to the patched `8.5.x` line (our own postcss was already 8.5.35) |
+| [GHSA-5gmw-xhrv-c9v3](https://github.com/advisories/GHSA-5gmw-xhrv-c9v3) + [GHSA-85c8-ppgw-ccpr](https://github.com/advisories/GHSA-85c8-ppgw-ccpr) — tinypool prototype-pollution → RCE | critical | `vitest@3.2.4` → `tinypool@1.1.1` (no patched 1.x exists) | `vitest` upgraded to `4.1.12`, which no longer depends on tinypool |
+| [GHSA-82fw-gwwq-j7x9](https://github.com/advisories/GHSA-82fw-gwwq-j7x9), [GHSA-qxg6-89mg-rqv8](https://github.com/advisories/GHSA-qxg6-89mg-rqv8) — `@vitest/mocker` path traversal / code injection | moderate | `vitest@3.2.4` | same upgrade (`@vitest/mocker@4.1.12`) |
+
+Both are dev/build-time dependencies, not shipped to the browser, but they run attacker-reachable code paths
+on developer machines and CI, so they are pinned shut. Every change was re-verified: 69/69 tests, clean
+`next build`, and the compiled stylesheet still contains the design tokens (`.wf-tile`, `--wf-radius`,
+`wf-bounce-in`, …) — i.e. the overridden postcss did not disturb Next's CSS pipeline.
+
+Two notes for contributors:
+
+- **Use npm ≥ 11** (`npm install`). npm 10.9.x has an `arborist` crash (`Cannot read properties of null
+  (reading 'edgesOut')`) when resolving vitest 4's optional peer set; npm 11 resolves it cleanly.
+  If you are stuck on npm 10, `npm install --legacy-peer-deps` works around it.
+- When you eventually move to **Next 16**, delete the `overrides` block — Next 16 pins postcss 8.5.23
+  itself, so the override is no longer needed.
+
+---
+
 ## Deployment
 
 **Vercel (or any Node host)**
