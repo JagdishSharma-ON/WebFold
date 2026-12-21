@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { readableTextColor } from "@/lib/color";
+import { wantsNewTab } from "@/lib/open-link";
 import { faviconUrl, prettyHost, resourceGlyph, resourceKind } from "@/lib/resource-icon";
 import type { LinkItem, Preferences } from "@/lib/models";
 
@@ -19,7 +20,7 @@ type SquareTileProps = {
   exiting: boolean;
   dragTarget: boolean;
   dragging: boolean;
-  onOpen: () => void;
+  onOpen: (intent: { newTab: boolean }) => void;
   onDelete: () => void;
   onEdit: () => void;
   onDragStart: () => void;
@@ -62,17 +63,24 @@ export function SquareTile({
       tabIndex={0}
       draggable
       aria-label={tile.kind === "folder" ? `Open category ${tile.name}` : `Open ${tile.name}`}
-      onClick={() => {
+      title={tile.kind === "link" && tile.url ? tile.url : undefined}
+      onClick={(event) => {
         if (draggedRef.current) {
           draggedRef.current = false;
           return;
         }
-        onOpen();
+        onOpen({ newTab: wantsNewTab(event) });
+      }}
+      onAuxClick={(event) => {
+        // Middle click opens beside the workspace instead of replacing it.
+        if (event.button !== 1) return;
+        event.preventDefault();
+        onOpen({ newTab: true });
       }}
       onKeyDown={(event) => {
         if (event.key === "Enter" || event.key === " ") {
           event.preventDefault();
-          onOpen();
+          onOpen({ newTab: false });
         }
       }}
       onDragStart={(event) => {

@@ -49,6 +49,9 @@ embedded PGlite for offline/CI · bcrypt PIN hashing · Vitest.
 - Folders nest arbitrarily (`School → Subjects → Mathematics`), each level rendered the same way.
 - Link squares hold a name, colour and icon. Leave the icon on **automatic** and WebFold shows the site
   favicon, falling back to a resource-type glyph (`📕` for PDF, `📊` for spreadsheets, `🎞️` for video …).
+- **Clicking a link square redirects the current tab to that URL**; ⌘/Ctrl/Shift-click or a middle
+  click opens it in a new tab instead so the folder you were in stays open. Only `http(s)` addresses
+  are ever followed (`src/lib/open-link.ts`).
 - Tabs across the top track open folders; a breadcrumb shows the full path. Both are click-navigable.
 - Drag squares to reorder them inside a folder and drag tabs to reorder the strip — both persist.
 - Each square reveals a trash-can (and a pencil) on hover; deletion animates according to your
@@ -196,7 +199,7 @@ and that connection never leaves the server.
 npm test
 ```
 
-84 tests, no network or Supabase credentials required — each test file boots its own in-memory Postgres
+100 tests, no network or Supabase credentials required — each test file boots its own in-memory Postgres
 (PGlite) with the production migrations applied, then exercises the real route handlers.
 
 | File                     | Covers                                                                                                       |
@@ -207,6 +210,7 @@ npm test
 | `tests/links.test.ts`    | CRUD, `https://` normalisation, emoji icons, unsafe URL rejection, foreign folders, append order, favicon/resource-type inference. |
 | `tests/reorder.test.ts`  | Folder order, sibling-only reordering, link order, tab reorder + close, foreign-id rejection.                  |
 | `tests/preferences.test.ts` | Defaults, full theme/layout/animation persistence, invalid values, clearing the background image, per-user isolation, avatar upload. |
+| `tests/open-link.test.ts` | Plain click redirects the current tab, modified/middle click opens a new one, `javascript:`/`data:` URLs are never followed, server-side (no `window`) no-ops. |
 | `tests/schema.test.ts`   | Migration files ↔ TS schema sync (all migrations), neutral palette defaults, table inventory, plaintext-PIN rejection, lowercase username enforcement, cascade delete, cycle guard, cross-user parent rejection. |
 | `tests/validation.test.ts` | Username normalisation, PIN rules, URL schemes, payload defaults.                                          |
 

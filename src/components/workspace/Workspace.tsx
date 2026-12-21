@@ -9,6 +9,7 @@ import {
   stripTokenFromLocation,
 } from "@/lib/client-session";
 import { LogoMark, Wordmark } from "@/components/ui/Logo";
+import { openBookmark } from "@/lib/open-link";
 import { themeStyle, gridTemplate } from "@/lib/theme";
 import type { Folder, LinkItem, Preferences, PublicUser, Tab, WorkspacePayload } from "@/lib/models";
 import { TabStrip } from "./TabStrip";
@@ -613,7 +614,8 @@ export function Workspace({ initial }: { initial: WorkspacePayload }) {
                     exiting={exiting.includes(link.id)}
                     dragTarget={dragOver === link.id}
                     dragging={drag?.id === link.id}
-                    onOpen={() => window.open(link.url, "_blank", "noopener,noreferrer")}
+                    // Plain click redirects this tab to the bookmark; ⌘/Ctrl/Shift/middle click opens a new one.
+                    onOpen={({ newTab }) => openBookmark(link.url, { newTab })}
                     onDelete={() => void deleteLinkItem(link)}
                     onEdit={() => {
                       setDialogError(null);
